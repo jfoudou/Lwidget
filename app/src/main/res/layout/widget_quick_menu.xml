@@ -1,0 +1,10 @@
+<ImageView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/button_quick_menu"
+    android:layout_width="40dp"
+    android:layout_height="40dp"
+    android:layout_alignParentBottom="true"
+    android:layout_alignParentEnd="true"
+    android:padding="8dp"
+    android:src="@drawable/ic_quick_menu"
+    android:contentDescription="@string/quick_open_settings"
+    android:visibility="gone" />

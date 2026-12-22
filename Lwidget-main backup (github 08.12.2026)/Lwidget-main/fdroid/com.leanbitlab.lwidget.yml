@@ -1,0 +1,32 @@
+Categories:
+  - System
+  - Theming
+License: GPL-3.0-or-later
+AuthorName: LeanBitLab
+SourceCode: https://github.com/LeanBitLab/Lwidget
+IssueTracker: https://github.com/LeanBitLab/Lwidget/issues
+Changelog: https://github.com/LeanBitLab/Lwidget/releases
+
+AutoName: Lwidget
+
+RepoType: git
+Repo: https://github.com/LeanBitLab/Lwidget.git
+Binaries: https://github.com/LeanBitLab/Lwidget/releases/download/v%v/app-release.apk
+
+Builds:
+  - versionName: '3.3'
+    versionCode: 28
+    commit: 45e21a762211dffcaec355ae6d78b43f002ed520
+    subdir: app
+    gradle:
+      - yes
+    prebuild:
+      - echo "org.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m" >> ../gradle.properties
+      - sed -i -e '/lint {/a abortOnError = false; checkReleaseBuilds = false' build.gradle.kts
+
+AllowedAPKSigningKeys: 9d658d45a06fa70ef2bd0ed669daa68afa8169464402bb1f280204b99c575112
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags ^v[0-9.]+$
+CurrentVersion: '3.3'
+CurrentVersionCode: 28

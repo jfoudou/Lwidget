@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="agenda_open_failed">Unable to open this agenda item</string>
     <string name="app_name">Lwidget</string>
     <string name="category_appearance">Style</string>
     <string name="category_content">Content</string>
@@ -52,6 +53,33 @@
     <string name="row_dynamic_colors">Dynamic Colors</string>
     <string name="row_enable_keep_alive">Enable Keep Alive</string>
     <string name="row_show_day_abbr">Show day abbreviation</string>
+    <string name="row_agenda_no_repeat_date">Don\'t repeat the same date text</string>
+    <string name="row_agenda_group_by_date">Group by date title</string>
+    <string name="row_events_multiday">Show multiday events on every day</string>
+    <string name="row_events_yesterday">Show yesterday events</string>
+    <string name="row_quick_buttons">Quick buttons</string>
+    <string name="row_enlarge_today_agenda" formatted="false">Make today’s events and tasks 20% larger</string>
+    <string name="label_yesterday">Yesterday</string>
+    <string name="quick_add_event">Add event</string>
+    <string name="quick_open_settings">Open app settings</string>
+    <string name="quick_add_event_failed">No calendar app can create an event</string>
+    <string name="row_events_visible_calendars">Show only visible calendars</string>
+    <string name="row_tasks_combine">Show events and tasks together</string>
+    <string name="row_tasks_show_overdue">Show overdue tasks</string>
+    <string name="row_tasks_overdue_red">Show overdue tasks in red</string>
+    <string name="row_tasks_show_completed">Show completed tasks with strikethrough</string>
+    <string name="row_tasks_show_undated">Show tasks without a due date</string>
+    <string name="row_tasks_days_ahead">Days ahead</string>
+    <string name="agenda_overdue_tasks">Overdue Tasks</string>
+    <string name="agenda_days">1 day</string>
+    <string name="agenda_days_plural">%1$d days</string>
+    <string name="section_settings_backup">Settings Backup</string>
+    <string name="action_export_settings">Export settings</string>
+    <string name="action_restore_settings">Restore settings</string>
+    <string name="settings_export_failed">Could not export settings.</string>
+    <string name="settings_restore_failed">Could not restore settings.</string>
+    <string name="settings_exported">Settings exported.</string>
+    <string name="settings_restored">Settings restored.</string>
     <string name="row_theme_mode">Theme Mode</string>
     <string name="row_update_interval">Update Interval (m)</string>
     <string name="row_bg_opacity">Background Opacity</string>
@@ -67,8 +95,8 @@
     <string name="preset_monochrome">Monochrome</string>
     <string name="preset_snowfall">Snowfall</string>
     <string name="changelog_version">Version %s</string>
-    <string name="changelog_title">What\'s New in v3.4</string>
-    <string name="changelog_content">• The update interval setting now works with a widget placed\n• Long labels no longer hide the sliders\n• Setup no longer turns Steps on by itself\n• Tapping a repeating event opens that occurrence\n• Weather older than 24 hours is hidden; forecast warnings stay\n• Presets now reset the bold options</string>
+    <string name="changelog_title">What\'s New in v3.3</string>
+    <string name="changelog_content">• Flat settings design with the enable switch in section headers\n• Rounded Material 3 dropdowns\n• Tap the events block to open your calendar or Tasks\n• Battery level stays up to date without keep-alive\n• Fixes for weather warning days, tasks, steps and screen time</string>
     <string name="github_source_code">Source Code (GitHub)</string>
     <string name="privacy_policy">Privacy Policy</string>
     <string name="perm_usage_access_title">Please grant Usage Access for Lwidget</string>

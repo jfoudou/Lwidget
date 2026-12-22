@@ -89,28 +89,26 @@ internal fun MainActivity.setupGlobalSettingsSearch() {
         R.id.card_appearance_padding to listOf("padding", "margin", "spacing", "inset"),
 
         // Content Tab
-        R.id.card_time to listOf("time", "clock", "hour", "format", "12-hour", "24-hour", "clock app"),
-        R.id.card_next_alarm to listOf("alarm", "next alarm", "upcoming alarm"),
+        R.id.card_time to listOf("time", "clock", "hour", "format", "12-hour", "24-hour", "clock app", "alarm"),
         R.id.card_world_clock to listOf("world clock", "timezone", "time zone", "utc"),
-        R.id.card_date to listOf("date", "calendar", "day", "month"),
+        R.id.card_date to listOf("date", "calendar", "day", "month", "today", "larger", "agenda", "events", "tasks"),
         R.id.card_battery to listOf("battery", "percentage", "charging", "battery level"),
         R.id.card_temp to listOf("temperature", "temp", "battery temp", "celsius", "fahrenheit"),
         R.id.card_weather to listOf("weather", "forecast", "breezy", "condition", "breezy weather"),
-        R.id.card_data to listOf("data", "data usage", "cellular", "wifi", "network"),
         R.id.card_storage to listOf("storage", "internal storage", "disk", "free space"),
         R.id.card_ram to listOf("ram", "memory", "free ram", "ram usage"),
         R.id.card_steps to listOf("steps", "step counter", "activity", "fitness", "pedometer", "walking"),
-        R.id.card_screen_time to listOf("screen time", "usage", "digital wellbeing"),
         R.id.card_events to listOf("events", "calendar", "agenda", "calendar app", "schedule"),
         R.id.card_tasks to listOf("tasks", "tasks.org", "todo", "to-do", "task list"),
 
         // Layout Tab
-        R.id.card_appearance_reorder to listOf("reorder", "order", "column", "layout", "arrange", "drag", "stack"),
+        R.id.card_appearance_reorder to listOf("reorder", "order", "column", "layout", "arrange", "drag", "stack", "quick buttons", "add event", "menu"),
 
         // System Tab
         R.id.card_language to listOf("language", "locale", "translation", "languages"),
         R.id.card_advanced to listOf("advanced", "keep alive", "battery optimization", "foreground service", "service", "backup", "export", "import"),
-        R.id.card_permissions to listOf("permissions", "calendar permission", "usage stats", "activity recognition", "notifications"),
+        R.id.card_settings_backup to listOf("backup", "restore", "export settings", "import settings", "json"),
+        R.id.card_permissions to listOf("permissions", "calendar permission", "activity recognition", "notifications"),
         R.id.card_about to listOf("about", "discord", "telegram", "reddit", "twitter", "youtube", "version", "github", "source code", "developer", "license", "privacy", "author"),
         R.id.card_changelog to listOf("changelog", "whats new", "updates", "history")
     )

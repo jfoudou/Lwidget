@@ -38,10 +38,6 @@ class SetupActivity : AppCompatActivity() {
         }
     }
 
-    private val stepsPermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { _ -> enableStepsIfAllowed() }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -115,23 +111,8 @@ class SetupActivity : AppCompatActivity() {
                 neededPermissions.add(Manifest.permission.POST_NOTIFICATIONS)
             }
             if (neededPermissions.isNotEmpty()) {
-                stepsPermissionLauncher.launch(neededPermissions.toTypedArray())
-            } else {
-                enableStepsIfAllowed()
+                requestPermissionLauncher.launch(neededPermissions.toTypedArray())
             }
-        }
-
-        // Data Usage & Screen Time (both need Usage Stats)
-        findViewById<MaterialButton>(R.id.btn_grant_data_usage).setOnClickListener {
-            try {
-                startActivity(Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS))
-            } catch (e: Exception) { android.util.Log.w("SetupActivity", "Failed to open usage access settings", e) }
-        }
-
-        findViewById<MaterialButton>(R.id.btn_grant_screen_time).setOnClickListener {
-            try {
-                startActivity(Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS))
-            } catch (e: Exception) { android.util.Log.w("SetupActivity", "Failed to open usage access settings", e) }
         }
 
         // Weather (Breezy Weather provider)
@@ -170,8 +151,6 @@ class SetupActivity : AppCompatActivity() {
         val btnCalendar = findViewById<MaterialButton>(R.id.btn_grant_calendar)
         val btnTasks = findViewById<MaterialButton>(R.id.btn_grant_tasks)
         val btnSteps = findViewById<MaterialButton>(R.id.btn_grant_steps)
-        val btnDataUsage = findViewById<MaterialButton>(R.id.btn_grant_data_usage)
-        val btnScreenTime = findViewById<MaterialButton>(R.id.btn_grant_screen_time)
         val btnWeather = findViewById<MaterialButton>(R.id.btn_grant_weather)
 
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED) {
@@ -188,19 +167,16 @@ class SetupActivity : AppCompatActivity() {
             prefs.edit().putBoolean("show_tasks", true).apply()
         }
 
-        if (prefs.getBoolean("show_steps", false) && hasStepsPermission()) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED) {
+                btnSteps.setText(R.string.perm_granted)
+                btnSteps.isEnabled = false
+                prefs.edit().putBoolean("show_steps", true).apply()
+            }
+        } else {
             btnSteps.setText(R.string.perm_granted)
             btnSteps.isEnabled = false
-        }
-
-        if (hasUsageStatsPermission()) {
-            btnDataUsage.setText(R.string.perm_granted)
-            btnDataUsage.isEnabled = false
-            prefs.edit().putBoolean("show_data_usage", true).apply()
-
-            btnScreenTime.setText(R.string.perm_granted)
-            btnScreenTime.isEnabled = false
-            prefs.edit().putBoolean("show_screen_time", true).apply()
+            prefs.edit().putBoolean("show_steps", true).apply()
         }
 
         if (ContextCompat.checkSelfPermission(this, "org.breezyweather.READ_PROVIDER") == PackageManager.PERMISSION_GRANTED) {
@@ -209,17 +185,6 @@ class SetupActivity : AppCompatActivity() {
             prefs.edit().putBoolean("show_weather_condition", true).apply()
         }
     }
-
-    private fun hasStepsPermission(): Boolean =
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
-            ContextCompat.checkSelfPermission(this, Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED
-
-    private fun enableStepsIfAllowed() {
-        if (hasStepsPermission()) prefs.edit().putBoolean("show_steps", true).apply()
-        updatePermissionButtons()
-    }
-
-    private fun hasUsageStatsPermission(): Boolean = com.leanbitlab.lwidget.stats.SystemStatsFetcher.hasUsageStatsPermission(this)
 
     private fun finishSetup() {
         prefs.edit().putBoolean("is_first_launch", false).apply()

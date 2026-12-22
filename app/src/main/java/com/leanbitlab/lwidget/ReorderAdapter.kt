@@ -107,6 +107,14 @@ class ReorderAdapter(
 
     override fun getItemCount() = items.size
 
+    fun setEnabled(key: String, enabled: Boolean) {
+        val index = items.indexOfFirst { it.key == key }
+        if (index >= 0 && items[index].enabled != enabled) {
+            items[index].enabled = enabled
+            notifyItemChanged(index)
+        }
+    }
+
     fun moveItem(from: Int, to: Int) {
         if (from == to) return
         val item = items.removeAt(from)

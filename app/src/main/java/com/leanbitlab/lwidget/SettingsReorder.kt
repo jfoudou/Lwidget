@@ -22,23 +22,32 @@ import java.util.Locale
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.RecyclerView
 
+internal fun rightColumnOrder(savedOrder: String): List<String> {
+    val keys = savedOrder.split(",").filter { it.isNotEmpty() }
+    return if ("show_quick_buttons" in keys) keys else listOf("show_quick_buttons") + keys
+}
+
 internal fun MainActivity.bindReorderSection() {
     val defaultOrder = listOf(
-        ReorderItem("show_battery", getString(R.string.section_battery), prefs.getBoolean("show_battery", true)),
-        ReorderItem("show_temp", getString(R.string.section_temp), prefs.getBoolean("show_temp", false)),
+        ReorderItem("show_quick_buttons", getString(R.string.quick_add_event), prefs.getBoolean("show_quick_buttons", false)),
         ReorderItem("show_weather_condition", getString(R.string.section_weather_condition), prefs.getBoolean("show_weather_condition", false)),
-        ReorderItem("show_data_usage", getString(R.string.section_data_usage), prefs.getBoolean("show_data_usage", false)),
+        ReorderItem(
+            "show_battery",
+            "${getString(R.string.section_battery)} / ${getString(R.string.section_temp)}",
+            prefs.getBoolean("show_battery", true) || prefs.getBoolean("show_temp", false)
+        ),
         ReorderItem("show_storage", getString(R.string.section_storage), prefs.getBoolean("show_storage", false)),
         ReorderItem("show_ram", getString(R.string.section_ram), prefs.getBoolean("show_ram", false)),
-        ReorderItem("show_steps", getString(R.string.section_steps), prefs.getBoolean("show_steps", false)),
-        ReorderItem("show_screen_time", getString(R.string.section_screen_time), prefs.getBoolean("show_screen_time", false))
+        ReorderItem("show_steps", getString(R.string.section_steps), prefs.getBoolean("show_steps", false))
     )
 
     val savedOrder = prefs.getString("widget_right_column_order", "")
     val items = if (savedOrder.isNullOrEmpty()) {
         defaultOrder.toMutableList()
     } else {
-        val keys = savedOrder.split(",")
+        val keys = rightColumnOrder(savedOrder).filterNot {
+            it == "show_data_usage" || it == "show_screen_time" || it == "show_temp"
+        }
         val list = mutableListOf<ReorderItem>()
         keys.forEach { key ->
             val item = defaultOrder.find { it.key == key }

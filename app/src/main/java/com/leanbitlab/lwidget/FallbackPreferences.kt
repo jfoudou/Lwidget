@@ -11,6 +11,11 @@ class FallbackPreferences(
         val merged = HashMap<String, Any?>()
         merged.putAll(globalPrefs.all)
         merged.putAll(widgetPrefs.all)
+        if (widgetPrefs.contains(AgendaOptions.LEGACY_DAYS)) {
+            for (key in listOf(AgendaOptions.EVENT_DAYS, AgendaOptions.TASK_DAYS)) {
+                if (!widgetPrefs.contains(key)) merged[key] = widgetPrefs.getInt(AgendaOptions.LEGACY_DAYS, 3)
+            }
+        }
         return merged
     }
 
@@ -33,6 +38,9 @@ class FallbackPreferences(
     override fun getInt(key: String, defValue: Int): Int {
         return if (widgetPrefs.contains(key)) {
             widgetPrefs.getInt(key, defValue)
+        } else if ((key == AgendaOptions.EVENT_DAYS || key == AgendaOptions.TASK_DAYS) &&
+            widgetPrefs.contains(AgendaOptions.LEGACY_DAYS)) {
+            widgetPrefs.getInt(AgendaOptions.LEGACY_DAYS, defValue)
         } else {
             globalPrefs.getInt(key, defValue)
         }

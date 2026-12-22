@@ -92,4 +92,22 @@ class FallbackPreferencesTest {
         assertEquals("w", all["c"])
         assertTrue(prefs.contains("a") && prefs.contains("c"))
     }
+
+    @Test
+    fun separateAgendaRangesPreserveLegacyWidgetOverrides() {
+        global.edit().putInt(AgendaOptions.LEGACY_DAYS, 1)
+            .putInt(AgendaOptions.EVENT_DAYS, 4).commit()
+        widget.edit().putInt(AgendaOptions.LEGACY_DAYS, 2).commit()
+
+        assertEquals(14, AgendaOptions.daysAhead(prefs, AgendaOptions.EVENT_DAYS))
+        assertEquals(14, AgendaOptions.daysAhead(prefs, AgendaOptions.TASK_DAYS))
+        assertEquals(2, prefs.all[AgendaOptions.EVENT_DAYS])
+        assertEquals(2, prefs.all[AgendaOptions.TASK_DAYS])
+        prefs.edit().putInt(AgendaOptions.EVENT_DAYS, 0).commit()
+        assertEquals(1, AgendaOptions.daysAhead(prefs, AgendaOptions.EVENT_DAYS))
+        assertEquals(14, AgendaOptions.daysAhead(prefs, AgendaOptions.TASK_DAYS))
+        prefs.edit().putInt(AgendaOptions.TASK_DAYS, 5).commit()
+        assertEquals(1, AgendaOptions.daysAhead(prefs, AgendaOptions.EVENT_DAYS))
+        assertEquals(90, AgendaOptions.daysAhead(prefs, AgendaOptions.TASK_DAYS))
+    }
 }

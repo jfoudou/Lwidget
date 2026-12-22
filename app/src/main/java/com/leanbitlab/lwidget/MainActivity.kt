@@ -62,6 +62,12 @@ class MainActivity : AppCompatActivity() {
     internal var clockAppPackages = listOf("default")
     internal var calendarAppPackages = listOf("default")
     private var currentWidgetId = AppWidgetManager.INVALID_APPWIDGET_ID
+    private val exportSettingsLauncher = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")
+    ) { uri -> if (uri != null) writeSettingsBackup(uri) }
+    private val restoreSettingsLauncher = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+    ) { uri -> if (uri != null) restoreSettingsBackup(uri) }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -374,7 +380,14 @@ class MainActivity : AppCompatActivity() {
         when (index) {
             0 -> bindStyleTab()
             1 -> bindContentTab()
-            2 -> bindReorderSection()
+            2 -> {
+                bindReorderSection()
+                bindToggle(R.id.row_quick_buttons, getString(R.string.row_quick_buttons), "show_quick_buttons", false,
+                    onChanged = { enabled ->
+                        val recycler = findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.reorder_recycler)
+                        (recycler.adapter as? ReorderAdapter)?.setEnabled("show_quick_buttons", enabled)
+                    })
+            }
             3 -> {
                 bindSystemTab()
                 // Fills the permission rows that live in the System tab.
@@ -414,17 +427,14 @@ class MainActivity : AppCompatActivity() {
         val timeFormatOptions = listOf(getString(R.string.format_12h), getString(R.string.format_24h))
 
         setupTimeSection(timeFormatOptions)
-        setupNextAlarmSection()
         setupWorldClockSection(zoneIds)
         setupDateSection(dateFormatOptions)
         setupBatterySection()
         setupTempSection()
         setupWeatherSection()
-        setupDataUsageSection()
         setupStorageSection()
         setupRamSection()
         setupStepsSection()
-        setupScreenTimeSection()
         setupEventsAndTasksSections()
     }
 
@@ -433,6 +443,21 @@ class MainActivity : AppCompatActivity() {
         setupBatteryOptimizationSection()
         setupLanguageSection()
 
+        bindCategoryFoldable(
+            R.id.header_settings_backup,
+            R.id.content_settings_backup,
+            getString(R.string.section_settings_backup),
+            R.drawable.ic_storage,
+            "section_settings_backup_expanded"
+        )
+        findViewById<View>(R.id.btn_export_settings).setOnClickListener {
+            exportSettingsLauncher.launch("lwidget-settings.json")
+        }
+
+        findViewById<View>(R.id.btn_restore_settings).setOnClickListener {
+            restoreSettingsLauncher.launch(arrayOf("application/json", "text/json", "*/*"))
+        }
+
         bindCategoryFoldable(R.id.header_language, R.id.content_language, getString(R.string.section_app_language), R.drawable.ic_language, "section_language_expanded")
         bindCategoryFoldable(R.id.header_advanced, R.id.content_advanced, getString(R.string.header_advanced), R.drawable.ic_tune, "section_advanced_expanded")
         bindCategoryFoldable(R.id.header_permissions, R.id.content_permissions, getString(R.string.header_permissions), R.drawable.ic_shield, "section_permissions_expanded")
@@ -440,9 +465,7 @@ class MainActivity : AppCompatActivity() {
         bindNestedCard(R.id.header_changelog, "", R.id.content_changelog, "section_changelog_expanded", R.id.chevron_changelog)
 
         // Advanced Section
-        bindSlider(R.id.row_update_interval, getString(R.string.row_update_interval), "update_interval", AwidgetProvider.DEFAULT_INTERVAL_MINUTES, 1f, 60f, "m",
-            // One alarm serves every widget, and it reads the global value
-            store = getSharedPreferences("com.leanbitlab.lwidget.PREFS", Context.MODE_PRIVATE)) {
+        bindSlider(R.id.row_update_interval, getString(R.string.row_update_interval), "update_interval", AwidgetProvider.DEFAULT_INTERVAL_MINUTES, 1f, 60f, "m") {
             // The repeating alarm only reads the interval when scheduled, so reschedule it now
             val ids = AppWidgetManager.getInstance(this).getAppWidgetIds(ComponentName(this, AwidgetProvider::class.java))
             if (ids.isNotEmpty()) AwidgetProvider.scheduleWork(this)
@@ -479,6 +502,93 @@ class MainActivity : AppCompatActivity() {
 
         findViewById<View>(R.id.tv_privacy_policy).setOnClickListener {
             openUrl("https://github.com/LeanBitLab/Lwidget/wiki/Privacy-Policy")
+        }
+    }
+
+    private fun writeSettingsBackup(uri: android.net.Uri) {
+        try {
+            val settings = org.json.JSONObject()
+            prefs.all.forEach { (key, value) ->
+                val encoded = org.json.JSONObject()
+                when (value) {
+                    is Boolean -> encoded.put("type", "boolean").put("value", value)
+                    is Int -> encoded.put("type", "int").put("value", value)
+                    is Long -> encoded.put("type", "long").put("value", value)
+                    is Float -> encoded.put("type", "float").put("value", value.toDouble())
+                    is String -> encoded.put("type", "string").put("value", value)
+                    is Set<*> -> {
+                        val values = org.json.JSONArray()
+                        value.forEach { item ->
+                            require(item is String) { "Unsupported preference set value for $key" }
+                            values.put(item)
+                        }
+                        encoded.put("type", "string_set").put("value", values)
+                    }
+                    else -> throw IllegalArgumentException("Unsupported preference value for $key")
+                }
+                settings.put(key, encoded)
+            }
+            val backup = org.json.JSONObject()
+                .put("format", "LWidgetSettings")
+                .put("version", 1)
+                .put("settings", settings)
+            val stream = contentResolver.openOutputStream(uri)
+                ?: throw java.io.IOException("Could not open settings backup destination")
+            stream.bufferedWriter(Charsets.UTF_8).use { it.write(backup.toString(2)) }
+            android.widget.Toast.makeText(this, R.string.settings_exported, android.widget.Toast.LENGTH_SHORT).show()
+        } catch (e: Exception) {
+            Log.e("MainActivity", "Failed to export settings", e)
+            android.widget.Toast.makeText(this, R.string.settings_export_failed, android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun restoreSettingsBackup(uri: android.net.Uri) {
+        try {
+            val stream = contentResolver.openInputStream(uri)
+                ?: throw java.io.IOException("Could not open settings backup")
+            val jsonText = stream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            val backup = org.json.JSONObject(jsonText)
+            require(backup.getString("format") == "LWidgetSettings") { "Unsupported settings backup format" }
+            require(backup.getInt("version") == 1) { "Unsupported settings backup version" }
+            val settings = backup.getJSONObject("settings")
+            val restored = linkedMapOf<String, Any>()
+            val keys = settings.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                val item = settings.getJSONObject(key)
+                val value: Any = when (item.getString("type")) {
+                    "boolean" -> item.getBoolean("value")
+                    "int" -> item.getInt("value")
+                    "long" -> item.getLong("value")
+                    "float" -> item.getDouble("value").toFloat()
+                    "string" -> item.getString("value")
+                    "string_set" -> {
+                        val array = item.getJSONArray("value")
+                        buildSet {
+                            for (i in 0 until array.length()) add(array.getString(i))
+                        }
+                    }
+                    else -> throw IllegalArgumentException("Unsupported preference type for $key")
+                }
+                restored[key] = value
+            }
+            val editor = prefs.edit().clear()
+            restored.forEach { (key, value) ->
+                when (value) {
+                    is Boolean -> editor.putBoolean(key, value)
+                    is Int -> editor.putInt(key, value)
+                    is Long -> editor.putLong(key, value)
+                    is Float -> editor.putFloat(key, value)
+                    is String -> editor.putString(key, value)
+                    is Set<*> -> editor.putStringSet(key, value.filterIsInstance<String>().toMutableSet())
+                }
+            }
+            check(editor.commit()) { "Could not save restored settings" }
+            android.widget.Toast.makeText(this, R.string.settings_restored, android.widget.Toast.LENGTH_SHORT).show()
+            recreate()
+        } catch (e: Exception) {
+            Log.e("MainActivity", "Failed to restore settings", e)
+            android.widget.Toast.makeText(this, R.string.settings_restore_failed, android.widget.Toast.LENGTH_LONG).show()
         }
     }
 

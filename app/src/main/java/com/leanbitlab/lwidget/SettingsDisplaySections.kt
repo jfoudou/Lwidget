@@ -22,6 +22,7 @@ import android.util.Log
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.view.View
+import android.widget.TextView
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 
@@ -100,17 +101,6 @@ internal fun MainActivity.setupTimeSection(timeFormatOptions: List<String>) {
     )
 }
 
-internal fun MainActivity.setupNextAlarmSection() {
-    // Next Alarm
-    bindFoldedSection(
-        R.id.header_next_alarm, R.drawable.ic_alarm, getString(R.string.section_next_alarm),
-        R.id.content_next_alarm, R.id.row_next_alarm_toggle,
-        "show_next_alarm", true,
-        sizeRowId = R.id.row_next_alarm_size, prefSizeKey = "size_next_alarm", defSize = 14f, minSize = 10f, maxSize = 24f,
-        isContent = true
-    )
-}
-
 internal fun MainActivity.setupWorldClockSection(zoneIds: List<String>) {
     // World Clock
     bindFoldedSection(
@@ -133,6 +123,42 @@ internal fun MainActivity.setupDateSection(dateFormatOptions: List<String>) {
         selectorRowId = R.id.row_date_format, selectorOptions = dateFormatOptions, prefSelectorKey = "date_format_idx", defSelectorIdx = 0,
         isContent = true
     )
+
+    bindToggle(R.id.row_events_day_abbr, getString(R.string.row_show_day_abbr), "show_day_abbr_in_events", true)
+    bindToggle(R.id.row_enlarge_today_agenda, getString(R.string.row_enlarge_today_agenda), "enlarge_today_agenda", false)
+
+    val noRepeatRow = findViewById<View>(R.id.row_agenda_no_repeat_date)
+    val groupByDateRow = findViewById<View>(R.id.row_agenda_group_by_date)
+    val noRepeat = noRepeatRow.findViewById<com.google.android.material.switchmaterial.SwitchMaterial>(R.id.row_switch)
+    val groupByDate = groupByDateRow.findViewById<com.google.android.material.switchmaterial.SwitchMaterial>(R.id.row_switch)
+    noRepeatRow.findViewById<TextView>(R.id.row_label).text = getString(R.string.row_agenda_no_repeat_date)
+    groupByDateRow.findViewById<TextView>(R.id.row_label).text = getString(R.string.row_agenda_group_by_date)
+
+    val noRepeatChecked = prefs.getBoolean("agenda_no_repeat_date", false)
+    val groupByDateChecked = prefs.getBoolean("agenda_group_by_date", false) && !noRepeatChecked
+    noRepeat.isChecked = noRepeatChecked
+    groupByDate.isChecked = groupByDateChecked
+    if (noRepeatChecked != prefs.getBoolean("agenda_no_repeat_date", false) ||
+        groupByDateChecked != prefs.getBoolean("agenda_group_by_date", false)) {
+        prefs.edit().putBoolean("agenda_group_by_date", groupByDateChecked).apply()
+    }
+
+    noRepeat.setOnCheckedChangeListener { _, checked ->
+        if (checked) groupByDate.isChecked = false
+        prefs.edit()
+            .putBoolean("agenda_no_repeat_date", checked)
+            .putBoolean("agenda_group_by_date", false)
+            .apply()
+        updateWidget()
+    }
+    groupByDate.setOnCheckedChangeListener { _, checked ->
+        if (checked) noRepeat.isChecked = false
+        prefs.edit()
+            .putBoolean("agenda_group_by_date", checked)
+            .putBoolean("agenda_no_repeat_date", false)
+            .apply()
+        updateWidget()
+    }
 }
 
 internal fun MainActivity.setupBatterySection() {

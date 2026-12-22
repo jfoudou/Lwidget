@@ -1,0 +1,36 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/agenda_aligned_row"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:paddingTop="1dp"
+    android:paddingBottom="1dp">
+
+    <TextView
+        android:id="@+id/text_agenda_prefix_first"
+        style="@style/EventText"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:paddingEnd="4dp"
+        android:singleLine="true"
+        android:autoSizeTextType="none" />
+
+    <TextView
+        android:id="@+id/text_agenda_prefix_second"
+        style="@style/EventText"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:paddingEnd="4dp"
+        android:singleLine="true"
+        android:autoSizeTextType="none" />
+
+    <TextView
+        android:id="@+id/text_agenda_row"
+        style="@style/EventText"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:ellipsize="end"
+        android:singleLine="true"
+        android:autoSizeTextType="none" />
+</LinearLayout>

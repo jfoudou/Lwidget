@@ -97,4 +97,4 @@ docs/superpowers/
 .env
 .env.local
 .env.*.local
-
+.snapshotfinesse/

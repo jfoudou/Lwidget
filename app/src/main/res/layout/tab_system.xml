@@ -168,20 +168,54 @@
                 android:layout_height="wrap_content"/>
                 
             <include layout="@layout/settings_toggle_row"
-                android:id="@+id/row_perm_data_usage"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"/>
-                
-            <include layout="@layout/settings_toggle_row"
-                android:id="@+id/row_perm_screen_time"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"/>
-                
-            <include layout="@layout/settings_toggle_row"
                 android:id="@+id/row_perm_weather"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"/>
 
+        </LinearLayout>
+    </LinearLayout>
+</com.google.android.material.card.MaterialCardView>
+
+<!-- FEATURE: Settings Backup -->
+<com.google.android.material.card.MaterialCardView
+    android:id="@+id/card_settings_backup"
+    style="@style/Widget.Lwidget.SectionCard"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginBottom="8dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <include layout="@layout/settings_folded_header"
+            android:id="@+id/header_settings_backup"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"/>
+
+        <LinearLayout
+            android:id="@+id/content_settings_backup"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="12dp">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_export_settings"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/action_export_settings"/>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_restore_settings"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/action_restore_settings"/>
         </LinearLayout>
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

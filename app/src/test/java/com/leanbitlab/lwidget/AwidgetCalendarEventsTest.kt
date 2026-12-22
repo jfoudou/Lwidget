@@ -17,6 +17,114 @@ import java.util.TimeZone
 class AwidgetCalendarEventsTest {
 
     @Test
+    fun dateWithoutDayAbbreviationIncludesMonthForAllDates() {
+        val today = LocalDate.of(2026, 12, 12)
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        for (offset in -1L..8L) {
+            val date = today.plusDays(offset)
+            val start = date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+            val allDay = CalendarFetcher.EventInfo(1, "Event", start, start + 86400000, true, true)
+            assertEquals(date.format(CalendarFetcher.getFormatter("d MMM")),
+                CalendarFetcher.formatEventTimeText(context, allDay, today, false))
+            val timedStart = date.atTime(15, 30).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+            val timed = allDay.copy(begin = timedStart, end = timedStart + 3600000, isAllDay = false)
+            assertEquals("${date.format(CalendarFetcher.getFormatter("d MMM"))} 15:30",
+                CalendarFetcher.formatEventTimeText(context, timed, today, false, true))
+        }
+    }
+
+    @Test
+    fun yesterdayOptionIncludesOverlappingEventsButNotOlderOrEndedToday() {
+        val today = LocalDate.of(2026, 12, 12)
+        val zone = ZoneId.systemDefault()
+        fun time(date: LocalDate, hour: Int) = date.atTime(hour, 0).atZone(zone).toInstant().toEpochMilli()
+        val now = time(today, 15)
+        val yesterday = today.minusDays(1)
+        val event = CalendarFetcher.EventInfo(1, "Event", time(yesterday, 10), time(yesterday, 11), true)
+        assertFalse(CalendarFetcher.isEventRelevant(event, now, today))
+        assertTrue(CalendarFetcher.isEventRelevant(event, now, today, true))
+        assertFalse(CalendarFetcher.isEventRelevant(event.copy(begin = time(yesterday.minusDays(1), 10),
+            end = time(yesterday, 0)), now, today, true))
+        assertFalse(CalendarFetcher.isEventRelevant(event.copy(begin = time(today, 10),
+            end = time(today, 11)), now, today, true))
+        val start = yesterday.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        val end = today.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        assertTrue(CalendarFetcher.isEventRelevant(event.copy(begin = start, end = end, isAllDay = true), now, today, true))
+    }
+
+    @Test
+    fun yesterdayOccurrenceOfOngoingAllDayEventIsNotLabeledToday() {
+        val today = LocalDate.of(2026, 12, 12)
+        val yesterday = today.minusDays(1)
+        val begin = yesterday.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        val end = today.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        val event = CalendarFetcher.EventInfo(1, "Event", begin, end, true, true, yesterday)
+        assertEquals("Yesterday",
+            CalendarFetcher.formatEventTimeText(ApplicationProvider.getApplicationContext(), event, today, true))
+    }
+
+    @Test
+    fun yesterdayLabelHonorsDayAbbreviationSettingForTimedAndAllDay() {
+        val today = LocalDate.of(2026, 12, 12)
+        val yesterday = today.minusDays(1)
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val allDayStart = yesterday.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        val allDay = CalendarFetcher.EventInfo(1, "Event", allDayStart, allDayStart + 86400000, true, true)
+        val timedStart = yesterday.atTime(15, 30).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val timed = allDay.copy(begin = timedStart, end = timedStart + 3600000, isAllDay = false)
+        assertEquals("Yesterday", CalendarFetcher.formatEventTimeText(context, allDay, today, true))
+        assertEquals("Yesterday 15:30", CalendarFetcher.formatEventTimeText(context, timed, today, true, true))
+        val date = yesterday.format(CalendarFetcher.getFormatter("d MMM"))
+        assertEquals(date, CalendarFetcher.formatEventTimeText(context, allDay, today, false))
+        assertEquals("$date 15:30", CalendarFetcher.formatEventTimeText(context, timed, today, false, true))
+    }
+
+    @Test
+    fun todayDetectionAccountsForMultidayOccurrences() {
+        val today = LocalDate.of(2026, 12, 12)
+        val begin = today.minusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        val end = today.plusDays(2).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        val event = CalendarFetcher.EventInfo(1, "Event", begin, end, true, true)
+        assertTrue(CalendarFetcher.isDisplayedToday(event, today))
+        assertTrue(CalendarFetcher.isDisplayedToday(event.copy(displayDate = today), today))
+        assertFalse(CalendarFetcher.isDisplayedToday(event.copy(displayDate = today.minusDays(1)), today))
+        assertFalse(CalendarFetcher.isDisplayedToday(event.copy(end = today.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()), today))
+    }
+
+    @Test
+    fun multidaySortTimeHandlesContinuationsMidnightAndSingleDayEvents() {
+        val first = LocalDate.of(2026, 12, 12)
+        val zone = ZoneId.systemDefault()
+        fun millis(day: LocalDate, hour: Int) = day.atTime(hour, 0).atZone(zone).toInstant().toEpochMilli()
+        val event = CalendarFetcher.EventInfo(1, "Trip", millis(first, 12), millis(first.plusDays(3), 19), true)
+        assertEquals(java.time.LocalTime.of(12, 0), CalendarFetcher.sortTime(event.copy(displayDate = first)))
+        assertEquals(java.time.LocalTime.MIN, CalendarFetcher.sortTime(event.copy(displayDate = first.plusDays(1))))
+        assertEquals(java.time.LocalTime.of(19, 0), CalendarFetcher.sortTime(event.copy(displayDate = first.plusDays(3))))
+        val midnight = event.copy(end = millis(first.plusDays(3), 0), displayDate = first.plusDays(2))
+        assertEquals(java.time.LocalTime.MAX, CalendarFetcher.sortTime(midnight))
+        val singleDay = event.copy(end = millis(first, 20), displayDate = first)
+        assertEquals(java.time.LocalTime.of(12, 0), CalendarFetcher.sortTime(singleDay))
+    }
+
+    @Test
+    fun multidayTimedEventShowsOnlyItsStartAndEndTimes() {
+        val first = LocalDate.of(2026, 9, 15)
+        val last = first.plusDays(2)
+        val start = first.atTime(9, 30).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val end = last.atTime(17, 15).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val event = CalendarFetcher.EventInfo(1, "Trip", start, end, true)
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+
+        assertEquals("9:30", CalendarFetcher.displayTime(event.copy(displayDate = first), false))
+        assertEquals("", CalendarFetcher.displayTime(event.copy(displayDate = first.plusDays(1)), false))
+        assertEquals("5:15", CalendarFetcher.displayTime(event.copy(displayDate = last), false))
+        assertEquals("Today", CalendarFetcher.formatEventTimeText(context, event.copy(displayDate = first.plusDays(1)), first.plusDays(1)))
+        assertEquals("Today 5:15", CalendarFetcher.formatEventTimeText(context, event.copy(displayDate = last), last))
+        val midnightEnd = last.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        assertEquals("", CalendarFetcher.displayTime(event.copy(end = midnightEnd, displayDate = last.minusDays(1)), false))
+    }
+
+    @Test
     fun testAllDayEventInNegativeTimezoneShowsCorrectDate() {
         val originalTz = TimeZone.getDefault()
         try {

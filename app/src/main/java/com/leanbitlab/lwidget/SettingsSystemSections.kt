@@ -25,41 +25,6 @@ import android.content.pm.PackageManager
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 
-internal fun MainActivity.setupDataUsageSection() {
-    // Data Usage
-    val dataSwitch = bindFoldedSection(
-        R.id.header_data, R.drawable.ic_data, getString(R.string.section_data_usage),
-        R.id.content_data, R.id.row_data_toggle,
-        "show_data_usage", false,
-        sizeRowId = R.id.row_data_size, prefSizeKey = "size_data", defSize = 14f, minSize = 10f, maxSize = 74f,
-        boldRowId = R.id.row_data_bold,
-        isContent = true
-    ).also { it.tag = "data" }
-    bindToggle(R.id.row_data_bold, getString(R.string.row_bold_text), "bold_data_usage", false)
-
-    dataSwitch.setOnCheckedChangeListener { _, isChecked ->
-        if (isChecked) {
-            if (!hasUsageStatsPermission()) {
-                dataSwitch.isChecked = false
-                try {
-                    startActivity(Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS))
-                    com.google.android.material.snackbar.Snackbar.make(
-                        findViewById(R.id.fab_update),
-                        getString(R.string.perm_usage_access_title),
-                        com.google.android.material.snackbar.Snackbar.LENGTH_LONG
-                    ).show()
-                } catch (e: Exception) { android.util.Log.w("MainActivity", "Failed to show usage access snackbar", e) }
-                return@setOnCheckedChangeListener
-            }
-        }
-        prefs.edit().putBoolean("show_data_usage", isChecked).apply()
-        updateFeatureRowVisibility(dataSwitch, isChecked, R.id.row_data_size, R.id.row_data_bold)
-        updateWidget()
-        updateToggleAvailability()
-        checkAllPermissions()
-    }
-}
-
 internal fun MainActivity.setupRamSection() {
     // RAM
     bindFoldedSection(
@@ -143,37 +108,3 @@ internal fun MainActivity.setupStepsSection() {
     }
 }
 
-internal fun MainActivity.setupScreenTimeSection() {
-    // Screen Time
-    val screenTimeSwitch = bindFoldedSection(
-        R.id.header_screen_time, R.drawable.ic_time, getString(R.string.section_screen_time),
-        R.id.content_screen_time, R.id.row_screen_time_toggle,
-        "show_screen_time", false,
-        sizeRowId = R.id.row_screen_time_size, prefSizeKey = "size_screen_time", defSize = 14f, minSize = 10f, maxSize = 74f,
-        boldRowId = R.id.row_screen_time_bold,
-        isContent = true
-    ).also { it.tag = "screen_time" }
-    bindToggle(R.id.row_screen_time_bold, getString(R.string.row_bold_text), "bold_screen_time", false)
-
-    screenTimeSwitch.setOnCheckedChangeListener { _, isChecked ->
-        if (isChecked) {
-            if (!hasUsageStatsPermission()) {
-                screenTimeSwitch.isChecked = false
-                try {
-                    startActivity(Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS))
-                    com.google.android.material.snackbar.Snackbar.make(
-                        findViewById(R.id.fab_update),
-                        getString(R.string.perm_usage_access_title),
-                        com.google.android.material.snackbar.Snackbar.LENGTH_LONG
-                    ).show()
-                } catch (e: Exception) { android.util.Log.e("MainActivity", "Failed to open Usage Access Settings", e) }
-                return@setOnCheckedChangeListener
-            }
-        }
-        prefs.edit().putBoolean("show_screen_time", isChecked).apply()
-        updateFeatureRowVisibility(screenTimeSwitch, isChecked, R.id.row_screen_time_size, R.id.row_screen_time_bold)
-        updateWidget()
-        updateToggleAvailability()
-        checkAllPermissions()
-    }
-}

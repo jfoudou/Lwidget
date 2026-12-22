@@ -62,23 +62,6 @@ internal fun MainActivity.checkAllPermissions() {
          widgetNeedsUpdate = true
     }
 
-    // Check Screen Time
-    val usageMissing = !hasUsageStatsPermission()
-    if (prefs.getBoolean("show_screen_time", false) && usageMissing) {
-        prefs.edit().putBoolean("show_screen_time", false).apply()
-        findViewById<View>(R.id.row_screen_time_toggle)?.findViewById<com.google.android.material.switchmaterial.SwitchMaterial>(R.id.row_switch)?.isChecked = false
-        findViewById<View>(R.id.row_screen_time_size)?.visibility = View.GONE
-        widgetNeedsUpdate = true
-    }
-
-    // Check Data Usage
-    if (prefs.getBoolean("show_data_usage", false) && usageMissing) {
-        prefs.edit().putBoolean("show_data_usage", false).apply()
-        findViewById<View>(R.id.row_data_toggle)?.findViewById<com.google.android.material.switchmaterial.SwitchMaterial>(R.id.row_switch)?.isChecked = false
-        findViewById<View>(R.id.row_data_size)?.visibility = View.GONE
-        widgetNeedsUpdate = true
-    }
-
     // Check Breezy Weather
     val weatherMissing = !isAppInstalled("org.breezyweather") || ContextCompat.checkSelfPermission(this, "org.breezyweather.READ_PROVIDER") != PackageManager.PERMISSION_GRANTED
     if (prefs.getBoolean("show_weather_condition", false) && weatherMissing) {
@@ -114,12 +97,6 @@ internal fun MainActivity.checkAllPermissions() {
             ActivityCompat.requestPermissions(this, neededPermissions.toTypedArray(), 102)
         } else openAppSettings()
     }
-    updatePermissionToggle(R.id.row_perm_data_usage, getString(R.string.section_data_usage), !usageMissing) {
-        openUsageAccessSettings()
-    }
-    updatePermissionToggle(R.id.row_perm_screen_time, getString(R.string.section_screen_time), !usageMissing) {
-        openUsageAccessSettings()
-    }
     updatePermissionToggle(R.id.row_perm_weather, getString(R.string.section_weather_condition), !weatherMissing) {
         if (weatherMissing && !isAppInstalled("org.breezyweather")) {
             try {
@@ -154,9 +131,6 @@ internal fun MainActivity.openAppSettings() {
     intent.data = android.net.Uri.parse("package:" + packageName)
     startActivity(intent)
 }
-
-// Check usage stats permission
-internal fun MainActivity.hasUsageStatsPermission(): Boolean = com.leanbitlab.lwidget.stats.SystemStatsFetcher.hasUsageStatsPermission(this)
 
 internal fun MainActivity.isAppInstalled(packageName: String): Boolean {
     return try {
@@ -221,10 +195,3 @@ internal fun MainActivity.updateBatteryOptimizationSwitch() {
     bindBatteryOptimizationSwitch(switchOpt)
 }
 
-private fun MainActivity.openUsageAccessSettings() {
-    try {
-        startActivity(Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS))
-    } catch (e: Exception) {
-        Log.w("MainActivity", "Failed to launch usage access settings", e)
-    }
-}

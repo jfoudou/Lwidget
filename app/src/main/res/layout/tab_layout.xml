@@ -35,6 +35,10 @@
                 android:id="@+id/row_reorder_section"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"/>
+            <include layout="@layout/settings_toggle_row"
+                android:id="@+id/row_quick_buttons"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"/>
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 </LinearLayout>

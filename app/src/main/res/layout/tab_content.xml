@@ -69,47 +69,7 @@
                 android:id="@+id/row_time_clock_app"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"/>
-        </LinearLayout>
-    </LinearLayout>
-</com.google.android.material.card.MaterialCardView>
 
-<!-- FEATURE: Next Alarm -->
-<com.google.android.material.card.MaterialCardView
-    android:id="@+id/card_next_alarm"
-    style="@style/Widget.Lwidget.SectionCard"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:layout_marginBottom="8dp">
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical">
-
-        <include layout="@layout/settings_folded_header"
-            android:id="@+id/header_next_alarm"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"/>
-
-        <LinearLayout
-            android:id="@+id/content_next_alarm"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:visibility="gone"
-            android:paddingStart="8dp"
-            android:paddingEnd="8dp"
-            android:paddingBottom="8dp">
-
-            <include layout="@layout/settings_toggle_row"
-                android:id="@+id/row_next_alarm_toggle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"/>
-
-            <include layout="@layout/settings_slider_row"
-                android:id="@+id/row_next_alarm_size"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"/>
         </LinearLayout>
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>
@@ -200,6 +160,26 @@
 
             <include layout="@layout/settings_selector_row"
                 android:id="@+id/row_date_format"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"/>
+
+            <include layout="@layout/settings_toggle_row"
+                android:id="@+id/row_events_day_abbr"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"/>
+
+            <include layout="@layout/settings_toggle_row"
+                android:id="@+id/row_enlarge_today_agenda"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"/>
+
+            <include layout="@layout/settings_toggle_row"
+                android:id="@+id/row_agenda_no_repeat_date"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"/>
+
+            <include layout="@layout/settings_toggle_row"
+                android:id="@+id/row_agenda_group_by_date"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"/>
         </LinearLayout>
@@ -362,52 +342,6 @@
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>
 
-<!-- FEATURE: Data Usage -->
-<com.google.android.material.card.MaterialCardView
-    android:id="@+id/card_data"
-    style="@style/Widget.Lwidget.SectionCard"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:layout_marginBottom="8dp">
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical">
-
-        <include layout="@layout/settings_folded_header"
-            android:id="@+id/header_data"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"/>
-
-        <LinearLayout
-            android:id="@+id/content_data"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:visibility="gone"
-            android:paddingStart="8dp"
-            android:paddingEnd="8dp"
-            android:paddingBottom="8dp">
-
-            <include layout="@layout/settings_toggle_row"
-                android:id="@+id/row_data_toggle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"/>
-
-            <include layout="@layout/settings_slider_row"
-                android:id="@+id/row_data_size"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"/>
-
-            <include layout="@layout/settings_toggle_row"
-                android:id="@+id/row_data_bold"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"/>
-        </LinearLayout>
-    </LinearLayout>
-</com.google.android.material.card.MaterialCardView>
-
 <!-- FEATURE: Storage -->
 <com.google.android.material.card.MaterialCardView
     android:id="@+id/card_storage"
@@ -546,52 +480,6 @@
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>
 
-<!-- FEATURE: Screen Time -->
-<com.google.android.material.card.MaterialCardView
-    android:id="@+id/card_screen_time"
-    style="@style/Widget.Lwidget.SectionCard"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:layout_marginBottom="8dp">
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical">
-
-        <include layout="@layout/settings_folded_header"
-            android:id="@+id/header_screen_time"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"/>
-
-        <LinearLayout
-            android:id="@+id/content_screen_time"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:visibility="gone"
-            android:paddingStart="8dp"
-            android:paddingEnd="8dp"
-            android:paddingBottom="8dp">
-
-            <include layout="@layout/settings_toggle_row"
-                android:id="@+id/row_screen_time_toggle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"/>
-
-            <include layout="@layout/settings_slider_row"
-                android:id="@+id/row_screen_time_size"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"/>
-
-            <include layout="@layout/settings_toggle_row"
-                android:id="@+id/row_screen_time_bold"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"/>
-        </LinearLayout>
-    </LinearLayout>
-</com.google.android.material.card.MaterialCardView>
-
 <!-- CATEGORY: AGENDA -->
 <TextView
     android:layout_width="wrap_content"
@@ -643,7 +531,22 @@
                 android:layout_height="wrap_content"/>
 
             <include layout="@layout/settings_toggle_row"
-                android:id="@+id/row_events_day_abbr"
+                android:id="@+id/row_events_multiday"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"/>
+
+            <include layout="@layout/settings_toggle_row"
+                android:id="@+id/row_events_yesterday"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"/>
+
+            <include layout="@layout/settings_toggle_row"
+                android:id="@+id/row_events_visible_calendars"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"/>
+
+            <include layout="@layout/settings_selector_row"
+                android:id="@+id/row_events_days_ahead"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"/>
 
@@ -690,6 +593,41 @@
 
             <include layout="@layout/settings_slider_row"
                 android:id="@+id/row_tasks_size"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"/>
+
+            <include layout="@layout/settings_toggle_row"
+                android:id="@+id/row_tasks_bold"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"/>
+
+            <include layout="@layout/settings_toggle_row"
+                android:id="@+id/row_tasks_combine"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"/>
+
+            <include layout="@layout/settings_toggle_row"
+                android:id="@+id/row_tasks_show_overdue"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"/>
+
+            <include layout="@layout/settings_toggle_row"
+                android:id="@+id/row_tasks_overdue_red"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"/>
+
+            <include layout="@layout/settings_toggle_row"
+                android:id="@+id/row_tasks_show_completed"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"/>
+
+            <include layout="@layout/settings_toggle_row"
+                android:id="@+id/row_tasks_show_undated"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"/>
+
+            <include layout="@layout/settings_selector_row"
+                android:id="@+id/row_tasks_days_ahead"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"/>
         </LinearLayout>

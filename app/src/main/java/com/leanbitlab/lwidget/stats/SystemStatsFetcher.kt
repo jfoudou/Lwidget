@@ -2,7 +2,6 @@ package com.leanbitlab.lwidget.stats
 
 import com.leanbitlab.lwidget.render.WidgetColor
 import android.app.ActivityManager
-import android.app.AlarmManager
 import android.app.AppOpsManager
 import android.app.usage.NetworkStatsManager
 import android.content.Context
@@ -23,10 +22,7 @@ import android.text.style.StyleSpan
 import android.view.View
 import android.widget.RemoteViews
 import com.leanbitlab.lwidget.R
-import com.leanbitlab.lwidget.calendar.CalendarFetcher
-import java.time.Instant
 import java.time.LocalDate
-import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
@@ -273,6 +269,7 @@ object SystemStatsFetcher {
 
             views.setTextViewTextSize(R.id.text_world_clock, android.util.TypedValue.COMPLEX_UNIT_SP, textSizeSp)
             textColor.applyTextColor(views, R.id.text_world_clock)
+            views.setImageViewResource(R.id.icon_world_clock, R.drawable.ic_world)
             textColor.applyColorFilter(views, R.id.icon_world_clock)
             views.setViewVisibility(R.id.layout_world_clock, View.VISIBLE)
         } catch (e: Exception) {
@@ -280,34 +277,4 @@ object SystemStatsFetcher {
         }
     }
 
-    fun loadNextAlarm(
-        context: Context,
-        views: RemoteViews,
-        textSizeSp: Float,
-        textColor: WidgetColor,
-        prefs: SharedPreferences,
-        hasPrecedingDate: Boolean = true
-    ) {
-        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val nextAlarm = alarmManager.nextAlarmClock
-
-        if (nextAlarm != null) {
-            val nextAlarmTime = LocalDateTime.ofInstant(Instant.ofEpochMilli(nextAlarm.triggerTime), ZoneId.systemDefault())
-            val timeFormatIdx = prefs.getInt("time_format_idx", 0)
-            val is24Hour = timeFormatIdx == 1 || (timeFormatIdx == 0 && android.text.format.DateFormat.is24HourFormat(context))
-            val timeFormatter = if (is24Hour) CalendarFetcher.getFormatter("H:mm") else CalendarFetcher.getFormatter("h:mm a")
-            val timeText = nextAlarmTime.format(timeFormatter)
-
-            views.setTextViewText(R.id.text_next_alarm, timeText)
-            views.setTextViewTextSize(R.id.text_next_alarm, android.util.TypedValue.COMPLEX_UNIT_SP, textSizeSp)
-            textColor.applyTextColor(views, R.id.text_next_alarm)
-            views.setTextViewTextSize(R.id.text_alarm_divider, android.util.TypedValue.COMPLEX_UNIT_SP, textSizeSp)
-            textColor.applyTextColor(views, R.id.text_alarm_divider)
-            textColor.applyColorFilter(views, R.id.icon_next_alarm)
-            views.setViewVisibility(R.id.text_alarm_divider, if (hasPrecedingDate) View.VISIBLE else View.GONE)
-            views.setViewVisibility(R.id.layout_next_alarm, View.VISIBLE)
-        } else {
-            views.setViewVisibility(R.id.layout_next_alarm, View.GONE)
-        }
-    }
 }

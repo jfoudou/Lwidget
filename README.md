@@ -34,7 +34,7 @@ Essential information at a glance with dynamic color. Completely private with no
 
 - **Private by design**: no internet permission is required or requested, so your data never leaves your device.
 - **At-a-glance information**: monitor time, date, battery, internal storage, RAM, screen time and daily data usage in one widget.
-- **Health and tasks**: track daily steps with an optional counter and display upcoming calendar events and [Tasks.org](https://tasks.org/) tasks.
+- **Health and tasks**: track daily steps and display calendar events with [Tasks.org](https://tasks.org/) tasks. The agenda can include yesterday's events, enlarge today's entries, bold task titles, highlight overdue tasks in red, include completed tasks with strikethrough, omit undated tasks, and use independent days-ahead ranges.
 - **Offline weather integration**: view current conditions and weekly forecast warnings via [Breezy Weather](https://github.com/breezy-weather/breezy-weather) without network or location access.
 - **Deep styling**: adapt to system colors with Material You, choose from 11 fonts, drag to reorder elements, and adjust transparency, padding and borders.
 
@@ -51,13 +51,13 @@ Essential information at a glance with dynamic color. Completely private with no
 
 | Area | Highlights |
 | :--- | :--- |
-| **Clock & time** | Clear time and date display, custom formats, world clock, next scheduled alarm |
+| **Clock & time** | Clear time and date display, custom formats, world clock |
 | **Device status** | Battery percentage and temperature, available internal storage, available RAM |
 | **Digital wellbeing** | Daily screen time tracking, daily data consumption monitoring |
 | **Health & tasks** | Step counter with daily goal tracking, upcoming calendar events, [Tasks.org](https://tasks.org/) task integration |
 | **Weather** | Current conditions and weekly forecast warnings via [Breezy Weather](https://github.com/breezy-weather/breezy-weather) integration |
 | **Appearance** | Material You dynamic colors, custom text and background colors, light and dark mode, manual transparency |
-| **Layout & styling** | Drag to reorder items, custom widget padding, outline borders and colors, 11 font styles (Default, Serif, Monospace, Cursive, Condensed, and more) |
+| **Layout & styling** | Drag to reorder items, optional quick buttons for adding events and opening settings, custom widget padding, outline borders and colors, 11 font styles (Default, Serif, Monospace, Cursive, Condensed, and more) |
 | **System** | Configurable widget refresh interval, refined settings interface, zero internet permission |
 
 ## Setup

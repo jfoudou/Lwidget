@@ -65,7 +65,7 @@
     <string name="preset_monochrome">Монохром</string>
     <string name="preset_snowfall">Снегопад</string>
     <string name="changelog_version">Версия %s</string>
-    <string name="changelog_content">• Интервал обновления теперь работает при добавленном виджете\n• Длинные подписи больше не скрывают ползунки\n• Настройка больше не включает шаги сама\n• Нажатие на повторяющееся событие открывает нужный повтор\n• Погода старше 24 часов скрывается, предупреждения остаются\n• Пресеты теперь сбрасывают параметры жирного шрифта</string>
+    <string name="changelog_content">• Плоский дизайн настроек, переключатель в заголовках разделов\n• Скруглённые выпадающие меню Material 3\n• Нажмите на события, чтобы открыть календарь или Tasks\n• Уровень заряда актуален и без keep-alive\n• Исправления: погодные предупреждения, задачи, шаги, экранное время</string>
     <string name="github_source_code">Исходный код (GitHub)</string>
     <string name="privacy_policy">Политика конфиденциальности</string>
     <string name="perm_usage_access_title">Предоставьте доступ к данным об использовании</string>
@@ -105,7 +105,7 @@
     <string name="btn_grant">Разрешить</string>
     <string name="section_events_calendar_app">Приложение Календарь</string>
     <string name="search_settings_hint">Поиск настроек…</string>
-    <string name="changelog_title">Что нового в v3.4</string>
+    <string name="changelog_title">Что нового в v3.3</string>
 
     <!-- UI strings previously hardcoded in code -->
     <string name="dialog_weather_permission_title">Пояснение к разрешению</string>
@@ -147,6 +147,8 @@
 
     <!-- Widget content -->
     <string name="label_today">Сегодня</string>
+    <string name="label_yesterday">Вчера</string>
+    <string name="row_enlarge_today_agenda" formatted="false">Увеличить сегодняшние события и задачи на 20%</string>
     <string name="label_tomorrow">Завтра</string>
     <string name="label_today_time">Сегодня %1$s</string>
     <string name="label_tomorrow_time">Завтра %1$s</string>

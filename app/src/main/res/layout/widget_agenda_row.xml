@@ -1,0 +1,10 @@
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/text_agenda_row"
+    style="@style/EventText"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:ellipsize="end"
+    android:singleLine="true"
+    android:autoSizeTextType="none"
+    android:paddingTop="1dp"
+    android:paddingBottom="1dp" />

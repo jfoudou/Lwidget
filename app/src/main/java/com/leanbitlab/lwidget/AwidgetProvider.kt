@@ -26,7 +26,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicBoolean
 
 enum class UpdateMode {
-    FULL, TICK, CALENDAR_ONLY, TASKS_ONLY, EVENTS_PAGE, ALARM_ONLY, STEPS_ONLY
+    FULL, TICK, CALENDAR_ONLY, TASKS_ONLY, EVENTS_PAGE, STEPS_ONLY
 }
 
 class AwidgetProvider : AppWidgetProvider() {
@@ -134,6 +134,21 @@ class AwidgetProvider : AppWidgetProvider() {
             return
         }
 
+        if (intent.action == ACTION_TOGGLE_OVERDUE_TASKS) {
+            val widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+            if (widgetId == AppWidgetManager.INVALID_APPWIDGET_ID) return
+            runAsync("toggleOverdueTasks") {
+                val widgetPrefs = context.getSharedPreferences("com.leanbitlab.lwidget.PREFS_$widgetId", Context.MODE_PRIVATE)
+                val globalPrefs = context.getSharedPreferences("com.leanbitlab.lwidget.PREFS", Context.MODE_PRIVATE)
+                val prefs = FallbackPreferences(widgetPrefs, globalPrefs)
+                widgetPrefs.edit()
+                    .putBoolean("overdue_tasks_collapsed", !prefs.getBoolean("overdue_tasks_collapsed", false))
+                    .apply()
+                updateAppWidget(context, AppWidgetManager.getInstance(context), widgetId, UpdateMode.FULL)
+            }
+            return
+        }
+
         val isBootOrReplaced = intent.action in listOf(
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_MY_PACKAGE_REPLACED,
@@ -150,7 +165,6 @@ class AwidgetProvider : AppWidgetProvider() {
                 ACTION_BATTERY_UPDATE,
                 StepCounterService.ACTION_STEP_UPDATE,
                 Intent.ACTION_PROVIDER_CHANGED,
-                AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED,
                 ACTION_GENERIC_WEATHER
             )) {
             runAsync("broadcast ${intent.action}") {
@@ -168,9 +182,6 @@ class AwidgetProvider : AppWidgetProvider() {
                     }
                     intent.action == StepCounterService.ACTION_STEP_UPDATE -> {
                         appWidgetIds.forEach { updateAppWidget(context, appWidgetManager, it, UpdateMode.STEPS_ONLY) }
-                    }
-                    intent.action == AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED -> {
-                        appWidgetIds.forEach { updateAppWidget(context, appWidgetManager, it, UpdateMode.ALARM_ONLY) }
                     }
                     intent.action == Intent.ACTION_PROVIDER_CHANGED -> {
                         val uri = intent.data
@@ -243,6 +254,7 @@ class AwidgetProvider : AppWidgetProvider() {
         }
 
         const val ACTION_TOGGLE_EVENTS_PAGE = "com.leanbitlab.lwidget.ACTION_TOGGLE_EVENTS_PAGE"
+        const val ACTION_TOGGLE_OVERDUE_TASKS = "com.leanbitlab.lwidget.ACTION_TOGGLE_OVERDUE_TASKS"
         const val ACTION_NOOP = "com.leanbitlab.lwidget.ACTION_NOOP"
         /** Gadgetbridge weather broadcast sent by Breezy Weather; payload is the JSON extra. */
         const val ACTION_GENERIC_WEATHER = "nodomain.freeyourgadget.gadgetbridge.ACTION_GENERIC_WEATHER"

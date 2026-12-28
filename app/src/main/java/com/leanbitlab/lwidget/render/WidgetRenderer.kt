@@ -196,7 +196,7 @@ object WidgetRenderer {
             )
             return CalendarFetcher.formatEventTimeText(context, allDay, today, showDayAbbr, is24Hour)
         }
-        fun appendItem(text: String, task: TasksFetcher.TaskData? = null, isHeading: Boolean = false, overdue: Boolean = false, eventId: Long? = null, todayItem: Boolean = false) {
+        fun appendItem(text: String, task: TasksFetcher.TaskData? = null, isHeading: Boolean = false, overdue: Boolean = false, eventId: Long? = null, todayItem: Boolean = false, faded: Boolean = false) {
             val start = builder.length
             builder.append(text).append('\n')
             val end = builder.length - 1
@@ -217,6 +217,9 @@ object WidgetRenderer {
             }
             if (isHeading) {
                 builder.setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), start, end, android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+            if (faded && end > start) {
+                builder.setSpan(android.text.style.ForegroundColorSpan(secondaryColor.argb), start, end, android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
             if (task != null && end > start) {
                 val color = if (overdue && prefs.getBoolean("overdue_tasks_red", false)) {
@@ -293,7 +296,8 @@ object WidgetRenderer {
                     val task = item.third as? TasksFetcher.TaskData
                     val event = item.third as? CalendarFetcher.EventInfo
                     appendItem(content, task, eventId = event?.id,
-                        todayItem = if (event != null) CalendarFetcher.isDisplayedToday(event, today) else date == today)
+                        todayItem = if (event != null) CalendarFetcher.isDisplayedToday(event, today) else date == today,
+                        faded = event != null && CalendarFetcher.isPastEvent(event, today))
                 }
             }
         }

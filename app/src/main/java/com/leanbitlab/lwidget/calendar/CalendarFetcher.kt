@@ -72,6 +72,13 @@ object CalendarFetcher {
         return event.begin < end && event.end > start
     }
 
+    internal fun isPastEvent(event: EventInfo, today: LocalDate): Boolean {
+        if (isDisplayedToday(event, today)) return false
+        val zone = if (event.isAllDay) ZoneOffset.UTC else ZoneId.systemDefault()
+        val date = event.displayDate ?: Instant.ofEpochMilli(event.begin).atZone(zone).toLocalDate()
+        return date.isBefore(today)
+    }
+
     internal fun displayTime(event: EventInfo, is24Hour: Boolean): String {
         if (event.isAllDay) return ""
         val zone = ZoneId.systemDefault()
@@ -212,11 +219,10 @@ object CalendarFetcher {
         val today = LocalDate.now()
         val showYesterday = prefs.getBoolean("show_yesterday_events", false)
         val firstDate = if (showYesterday) today.minusDays(1) else today
-        val todayUtcStart = today.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-        val queryStart = if (showYesterday) minOf(
+        val queryStart = minOf(
             firstDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
             firstDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        ) else minOf(now, todayUtcStart)
+        )
         val daysAhead = AgendaOptions.daysAhead(prefs, AgendaOptions.EVENT_DAYS)
         val rangeEnd = today.plusDays(daysAhead.toLong() + 1)
         val endQuery = maxOf(
@@ -255,23 +261,32 @@ object CalendarFetcher {
                 val isAllDay = allDayIdx >= 0 && cursor.getInt(allDayIdx) == 1
                 val eventInfo = EventInfo(eventId, title, begin, end, isLocal, isAllDay)
 
+                val startDate: LocalDate
+                val endDateExclusive: LocalDate
+                if (isAllDay) {
+                    startDate = Instant.ofEpochMilli(begin).atZone(ZoneOffset.UTC).toLocalDate()
+                    endDateExclusive = Instant.ofEpochMilli(end).atZone(ZoneOffset.UTC).toLocalDate()
+                } else {
+                    val zone = ZoneId.systemDefault()
+                    startDate = Instant.ofEpochMilli(begin).atZone(zone).toLocalDate()
+                    endDateExclusive = Instant.ofEpochMilli(maxOf(begin, end - 1)).atZone(zone).toLocalDate().plusDays(1)
+                }
+                val showMultiday = prefs.getBoolean("show_multiday_events", false)
+                val lastDate = endDateExclusive.minusDays(1)
+                if (!showMultiday && lastDate.isAfter(startDate)) {
+                    // Multiday event: only its first and last day, each shown all day.
+                    listOf(startDate, lastDate).forEach { date ->
+                        if (!date.isBefore(firstDate) && date.isBefore(rangeEnd)) {
+                            events.add(eventInfo.copy(displayDate = date))
+                        }
+                    }
+                    continue
+                }
                 if (!isEventRelevant(eventInfo, now, today, showYesterday)) {
                     continue
                 }
-                val beginDate = Instant.ofEpochMilli(begin)
-                    .atZone(if (isAllDay) ZoneOffset.UTC else ZoneId.systemDefault()).toLocalDate()
-                if (!beginDate.isBefore(rangeEnd)) continue
-                if (prefs.getBoolean("show_multiday_events", false)) {
-                    val startDate: LocalDate
-                    val endDateExclusive: LocalDate
-                    if (eventInfo.isAllDay) {
-                        startDate = Instant.ofEpochMilli(eventInfo.begin).atZone(ZoneOffset.UTC).toLocalDate()
-                        endDateExclusive = Instant.ofEpochMilli(eventInfo.end).atZone(ZoneOffset.UTC).toLocalDate()
-                    } else {
-                        val zone = ZoneId.systemDefault()
-                        startDate = Instant.ofEpochMilli(eventInfo.begin).atZone(zone).toLocalDate()
-                        endDateExclusive = Instant.ofEpochMilli(eventInfo.end - 1).atZone(zone).toLocalDate().plusDays(1)
-                    }
+                if (!startDate.isBefore(rangeEnd)) continue
+                if (showMultiday) {
                     var date = if (startDate.isBefore(firstDate)) firstDate else startDate
                     while (date.isBefore(endDateExclusive) && date.isBefore(rangeEnd)) {
                         if (!date.isEqual(today) || isEventRelevant(eventInfo, now, today)) {
@@ -371,7 +386,7 @@ object CalendarFetcher {
                 builder.setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), start, start + dateText.length - 1, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
             builder.setSpan(
-                ForegroundColorSpan(if (event.isLocal) primaryColor.argb else secondaryColor.argb),
+                ForegroundColorSpan(if (event.isLocal && !isPastEvent(event, today)) primaryColor.argb else secondaryColor.argb),
                 start,
                 lineEnd,
                 Spannable.SPAN_EXCLUSIVE_EXCLUSIVE

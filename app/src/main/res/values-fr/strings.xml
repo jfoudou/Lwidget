@@ -148,7 +148,7 @@
     <!-- Widget content -->
     <string name="label_today">Aujourd\'hui</string>
     <string name="label_yesterday">Hier</string>
-    <string name="row_enlarge_today_agenda" formatted="false">Agrandir de 20 % les événements et tâches du jour</string>
+    <string name="row_enlarge_today_agenda" formatted="false">Agrandir de 25 % les événements et tâches du jour</string>
     <string name="label_tomorrow">Demain</string>
     <string name="label_today_time">Aujourd\'hui %1$s</string>
     <string name="label_tomorrow_time">Demain %1$s</string>

@@ -148,7 +148,7 @@
     <!-- Widget content -->
     <string name="label_today">आज</string>
     <string name="label_yesterday">कल</string>
-    <string name="row_enlarge_today_agenda" formatted="false">आज के इवेंट और कार्य 20% बड़े करें</string>
+    <string name="row_enlarge_today_agenda" formatted="false">आज के इवेंट और कार्य 25% बड़े करें</string>
     <string name="label_tomorrow">कल</string>
     <string name="label_today_time">आज %1$s</string>
     <string name="label_tomorrow_time">कल %1$s</string>

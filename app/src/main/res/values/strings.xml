@@ -58,16 +58,15 @@
     <string name="row_events_multiday">Show multiday events on every day</string>
     <string name="row_events_yesterday">Show yesterday events</string>
     <string name="row_quick_buttons">Quick buttons</string>
-    <string name="row_enlarge_today_agenda" formatted="false">Make today’s events and tasks 20% larger</string>
+    <string name="row_enlarge_today_agenda" formatted="false">Make today’s events and tasks 25% larger</string>
     <string name="label_yesterday">Yesterday</string>
     <string name="quick_add_event">Add event</string>
     <string name="quick_open_settings">Open app settings</string>
     <string name="quick_add_event_failed">No calendar app can create an event</string>
     <string name="row_events_visible_calendars">Show only visible calendars</string>
-    <string name="row_tasks_combine">Show events and tasks together</string>
     <string name="row_tasks_show_overdue">Show overdue tasks</string>
     <string name="row_tasks_overdue_red">Show overdue tasks in red</string>
-    <string name="row_tasks_show_completed">Show completed tasks with strikethrough</string>
+    <string name="row_tasks_show_completed">Show completed tasks</string>
     <string name="row_tasks_show_undated">Show tasks without a due date</string>
     <string name="row_tasks_days_ahead">Days ahead</string>
     <string name="agenda_overdue_tasks">Overdue Tasks</string>

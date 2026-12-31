@@ -37,7 +37,6 @@ internal fun MainActivity.checkAllPermissions() {
     if (prefs.getBoolean("show_events", false) && calMissing) {
         prefs.edit().putBoolean("show_events", false).apply()
         findViewById<View>(R.id.row_events_toggle)?.findViewById<com.google.android.material.switchmaterial.SwitchMaterial>(R.id.row_switch)?.isChecked = false
-        findViewById<View>(R.id.row_events_size)?.visibility = View.GONE
         widgetNeedsUpdate = true
     }
 
@@ -46,7 +45,6 @@ internal fun MainActivity.checkAllPermissions() {
     if (prefs.getBoolean("show_tasks", false) && tasksMissing) {
          prefs.edit().putBoolean("show_tasks", false).apply()
          findViewById<View>(R.id.row_tasks_toggle)?.findViewById<com.google.android.material.switchmaterial.SwitchMaterial>(R.id.row_switch)?.isChecked = false
-         findViewById<View>(R.id.row_tasks_size)?.visibility = View.GONE
          widgetNeedsUpdate = true
     }
 
@@ -58,7 +56,6 @@ internal fun MainActivity.checkAllPermissions() {
     if (prefs.getBoolean("show_steps", false) && stepMissing) {
          prefs.edit().putBoolean("show_steps", false).apply()
          findViewById<View>(R.id.row_steps_toggle)?.findViewById<com.google.android.material.switchmaterial.SwitchMaterial>(R.id.row_switch)?.isChecked = false
-         findViewById<View>(R.id.row_steps_size)?.visibility = View.GONE
          widgetNeedsUpdate = true
     }
 
@@ -67,7 +64,6 @@ internal fun MainActivity.checkAllPermissions() {
     if (prefs.getBoolean("show_weather_condition", false) && weatherMissing) {
         prefs.edit().putBoolean("show_weather_condition", false).apply()
         findViewById<View>(R.id.row_weather_toggle)?.findViewById<com.google.android.material.switchmaterial.SwitchMaterial>(R.id.row_switch)?.isChecked = false
-        findViewById<View>(R.id.row_weather_size)?.visibility = View.GONE
         widgetNeedsUpdate = true
     }
 

@@ -25,6 +25,20 @@ internal data class AgendaRow(
 internal data class AgendaRowsSnapshot(val rows: List<AgendaRow>, val textSizeSp: Float)
 internal data class AgendaTarget(val type: String, val id: Long = -1L)
 
+internal object AgendaPreviewText {
+    fun limit(text: CharSequence, maxLines: Int = 10): CharSequence {
+        val source = text.toString()
+        val lineCount = if (source.isEmpty()) 0 else
+            source.count { it == '\n' } + if (source.endsWith('\n')) 0 else 1
+        if (lineCount <= maxLines || maxLines < 2) return text
+
+        var cut = -1
+        repeat(maxLines - 1) { cut = source.indexOf('\n', cut + 1) }
+        if (cut < 0) return text
+        return android.text.SpannableStringBuilder(text.subSequence(0, cut + 1)).append("…")
+    }
+}
+
 internal object AgendaRowsStore {
     const val EVENTS = "events"
     const val TASKS = "tasks"
@@ -33,7 +47,9 @@ internal object AgendaRowsStore {
     const val TASK = "task"
     const val SETTINGS = "settings"
 
-    fun enlargeToday(text: android.text.Spannable, start: Int, end: Int, enabled: Boolean, isToday: Boolean, scale: Float = 1.2f) {
+    const val TODAY_SCALE = 1.25f
+
+    fun enlargeToday(text: android.text.Spannable, start: Int, end: Int, enabled: Boolean, isToday: Boolean, scale: Float = TODAY_SCALE) {
         if (enabled && isToday && end > start) {
             text.setSpan(RelativeSizeSpan(scale), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
@@ -44,8 +60,14 @@ internal object AgendaRowsStore {
         return if (showDate) "•\t$date\t$content" else "$date\t•\t$content"
     }
 
-    private fun preferences(context: Context, appWidgetId: Int) =
-        context.getSharedPreferences("com.leanbitlab.lwidget.PREFS_$appWidgetId", Context.MODE_PRIVATE)
+    private fun preferences(context: Context, appWidgetId: Int) = context.getSharedPreferences(
+        if (appWidgetId == android.appwidget.AppWidgetManager.INVALID_APPWIDGET_ID) {
+            "com.leanbitlab.lwidget.PREFS"
+        } else {
+            "com.leanbitlab.lwidget.PREFS_$appWidgetId"
+        },
+        Context.MODE_PRIVATE
+    )
 
     fun save(
         context: Context,
@@ -55,8 +77,6 @@ internal object AgendaRowsStore {
         defaultColor: Int,
         textSizeSp: Float
     ) {
-        if (appWidgetId == android.appwidget.AppWidgetManager.INVALID_APPWIDGET_ID) return
-
         val rows = JSONArray()
         val spanned = text as? Spanned
         val value = text.toString()

@@ -38,7 +38,11 @@ class TasksFetcherTest {
             val due = LocalDate.now().atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
             return MatrixCursor(arrayOf("title", "completed", "deleted", "dueDate", "_id")).apply {
                 addRow(arrayOf("Open", 0, 0, due, 1L))
-                if (selection?.contains("completed=0") != true) addRow(arrayOf("Done", 1, 0, due, 2L))
+                if (selection?.contains("completed=0") != true) {
+                    val now = System.currentTimeMillis()
+                    addRow(arrayOf("Done", now, 0, due, 2L))
+                    addRow(arrayOf("Done long ago", now - 31L * 24 * 60 * 60 * 1000, 0, due, 4L))
+                }
                 addRow(arrayOf("Undated", 0, 0, 0L, 3L))
             }
         }

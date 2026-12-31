@@ -21,9 +21,9 @@ package com.leanbitlab.lwidget
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.view.View
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import com.leanbitlab.lwidget.tasks.TasksFetcher
 
 internal fun MainActivity.getInstalledCalendarApps(): Pair<List<String>, List<String>> {
     val labels = mutableListOf(getString(R.string.font_default))
@@ -76,18 +76,13 @@ internal fun MainActivity.setupEventsAndTasksSections() {
     val (calLabels, calPackages) = getInstalledCalendarApps()
     calendarAppPackages = calPackages
 
-    val calAppRow = findViewById<View>(R.id.row_events_calendar_app)
-
     // Events
     val eventsSwitch = bindFoldedSection(
         R.id.header_events, R.drawable.ic_events, getString(R.string.section_events),
         R.id.content_events, R.id.row_events_toggle,
         "show_events", false,
         sizeRowId = R.id.row_events_size, prefSizeKey = "size_events", defSize = 14f, minSize = 10f, maxSize = 18f,
-        isContent = true,
-        onChanged = { isShown ->
-            calAppRow?.visibility = if (isShown) View.VISIBLE else View.GONE
-        }
+        isContent = true
     )
 
     bindSelector(
@@ -111,15 +106,12 @@ internal fun MainActivity.setupEventsAndTasksSections() {
         isContent = true
     )
 
-    bindToggle(R.id.row_tasks_combine, getString(R.string.row_tasks_combine), "combine_events_tasks", false)
     bindToggle(R.id.row_tasks_bold, getString(R.string.row_bold_text), "bold_tasks", false)
-    bindToggle(R.id.row_tasks_show_overdue, getString(R.string.row_tasks_show_overdue), "show_overdue_tasks", true,
-        onChanged = { shown ->
-            findViewById<View>(R.id.row_tasks_overdue_red).visibility =
-                if (shown && tasksSwitch.isChecked) View.VISIBLE else View.GONE
-        })
+    bindToggle(R.id.row_tasks_show_overdue, getString(R.string.row_tasks_show_overdue), "show_overdue_tasks", true)
     bindToggle(R.id.row_tasks_overdue_red, getString(R.string.row_tasks_overdue_red), "overdue_tasks_red", false)
-    bindToggle(R.id.row_tasks_show_completed, getString(R.string.row_tasks_show_completed), "show_completed_tasks", false)
+    // Before the user touches it, the default follows the old "show completed" setting
+    bindToggle(R.id.row_tasks_show_completed, getString(R.string.row_tasks_show_completed), "hide_completed_tasks",
+        TasksFetcher.hideCompleted(prefs), inverted = true)
     bindToggle(R.id.row_tasks_show_undated, getString(R.string.row_tasks_show_undated), "show_undated_tasks", true)
     val dayOptions = AgendaOptions.dayChoices.map { if (it == 1) getString(R.string.agenda_days) else getString(R.string.agenda_days_plural, it) }
     bindSelector(
@@ -140,13 +132,11 @@ internal fun MainActivity.setupEventsAndTasksSections() {
                 return@setOnCheckedChangeListener
             }
             prefs.edit().putBoolean("show_events", true).apply()
-            updateFeatureRowVisibility(eventsSwitch, true, R.id.row_events_size, R.id.row_events_multiday, R.id.row_events_yesterday, R.id.row_events_visible_calendars, R.id.row_events_days_ahead, R.id.row_events_calendar_app)
             updateWidget()
             updateToggleAvailability()
             checkAllPermissions()
         } else {
             prefs.edit().putBoolean("show_events", false).apply()
-            updateFeatureRowVisibility(eventsSwitch, false, R.id.row_events_size, R.id.row_events_multiday, R.id.row_events_yesterday, R.id.row_events_visible_calendars, R.id.row_events_days_ahead, R.id.row_events_calendar_app)
             updateWidget()
             updateToggleAvailability()
             checkAllPermissions()
@@ -173,29 +163,14 @@ internal fun MainActivity.setupEventsAndTasksSections() {
                 ActivityCompat.requestPermissions(this, arrayOf(AwidgetProvider.PERMISSION_READ_TASKS_ORG), 101)
             }
             prefs.edit().putBoolean("show_tasks", true).apply()
-            updateFeatureRowVisibility(tasksSwitch, true, R.id.row_tasks_size, R.id.row_tasks_bold, R.id.row_tasks_combine, R.id.row_tasks_show_overdue, R.id.row_tasks_show_completed, R.id.row_tasks_show_undated, R.id.row_tasks_days_ahead)
-            findViewById<View>(R.id.row_tasks_overdue_red).visibility = if (prefs.getBoolean("show_overdue_tasks", true)) View.VISIBLE else View.GONE
             updateWidget()
             updateToggleAvailability()
             checkAllPermissions()
         } else {
             prefs.edit().putBoolean("show_tasks", false).apply()
-            updateFeatureRowVisibility(tasksSwitch, false, R.id.row_tasks_size, R.id.row_tasks_bold, R.id.row_tasks_combine, R.id.row_tasks_show_overdue, R.id.row_tasks_overdue_red, R.id.row_tasks_show_completed, R.id.row_tasks_show_undated, R.id.row_tasks_days_ahead)
             updateWidget()
             updateToggleAvailability()
             checkAllPermissions()
         }
     }
-
-    updateFeatureRowVisibility(
-        eventsSwitch,
-        prefs.getBoolean("show_events", false),
-        R.id.row_events_size, R.id.row_events_multiday, R.id.row_events_yesterday,
-        R.id.row_events_visible_calendars, R.id.row_events_days_ahead, R.id.row_events_calendar_app
-    )
-    updateFeatureRowVisibility(
-        tasksSwitch,
-        prefs.getBoolean("show_tasks", false),
-        R.id.row_tasks_size, R.id.row_tasks_bold, R.id.row_tasks_combine, R.id.row_tasks_show_overdue, R.id.row_tasks_show_completed, R.id.row_tasks_show_undated, R.id.row_tasks_days_ahead
-    )
 }

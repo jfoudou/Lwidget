@@ -13,6 +13,7 @@ import android.widget.RemoteViews
 import androidx.core.graphics.drawable.toBitmap
 import com.leanbitlab.lwidget.AwidgetProvider
 import com.leanbitlab.lwidget.AgendaRowsStore
+import com.leanbitlab.lwidget.AgendaPreviewText
 import com.leanbitlab.lwidget.AgendaTarget
 import com.leanbitlab.lwidget.AgendaOpenActivity
 import com.leanbitlab.lwidget.AgendaOptions
@@ -72,51 +73,30 @@ object WidgetRenderer {
         return fallback
     }
 
-    /**
-     * Which of the shared Events/Tasks block to show. With both on, [page] 0 shows events and 1 shows tasks;
-     * with only one on, that one always shows.
-     */
-    internal fun eventsTasksSelection(showEvents: Boolean, showTasks: Boolean, page: Int): Pair<Boolean, Boolean> =
-        Pair(showEvents && (!showTasks || page != 1), showTasks && (!showEvents || page == 1))
-
-    /** Fills both pages of the Events/Tasks block, picks the visible one, and wires the switch and tap action. */
+    /** Fills the agenda block and wires its tap action. */
     private fun applyEventsBlock(
         context: Context, views: RemoteViews, appWidgetId: Int,
-        showEvents: Boolean, showTasks: Boolean, showEventsNow: Boolean, canSwitch: Boolean, combine: Boolean,
-        sizeEvents: Float, sizeTasks: Float,
+        showEvents: Boolean, showTasks: Boolean,
+        sizeEvents: Float, sizeTasks: Float, preview: Boolean,
         primaryColor: WidgetColor, secondaryColor: WidgetColor, prefs: SharedPreferences
     ) {
         views.setViewVisibility(R.id.events_container, if (showEvents || showTasks) View.VISIBLE else View.GONE)
-        if (showEvents) CalendarFetcher.loadCalendarEvents(context, views, sizeEvents, primaryColor, secondaryColor, prefs, appWidgetId)
+        if (showEvents) CalendarFetcher.loadCalendarEvents(
+            context, views, sizeEvents, primaryColor, secondaryColor, prefs, appWidgetId, preview
+        )
         if (showTasks) TasksFetcher.loadTasks(context, views, sizeTasks, primaryColor, secondaryColor, prefs, appWidgetId)
-        if (combine) bindCombinedAgenda(context, views, appWidgetId, sizeEvents, primaryColor, secondaryColor, prefs, showEvents, showTasks)
-        showEventsPage(views, showEventsNow, combine)
-
-        // One button pinned to the bottom of the widget; its arrow follows the page.
-        val showSwitch = canSwitch && !combine && appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID
-        views.setViewVisibility(R.id.button_events_switch, if (showSwitch) View.VISIBLE else View.GONE)
-        if (showSwitch) {
-            applyEventsSwitchArrow(views, showEventsNow)
-            secondaryColor.applyColorFilter(views, R.id.button_events_switch)
-            val switchIntent = Intent(context, AwidgetProvider::class.java).apply {
-                action = AwidgetProvider.ACTION_TOGGLE_EVENTS_PAGE
-                data = android.net.Uri.parse("lwidget://widget/$appWidgetId/events_page")
-                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-            }
-            views.setOnClickPendingIntent(
-                R.id.button_events_switch,
-                PendingIntent.getBroadcast(context, 12, switchIntent, PendingIntent.FLAG_IMMUTABLE)
-            )
-        }
-        applyEventsTap(context, views, prefs, showEventsNow.not() && showTasks, appWidgetId)
+        // Tasks enabled means the shared agenda is used, including when Events are disabled.
+        val unifiedAgenda = showTasks
+        if (unifiedAgenda) bindCombinedAgenda(
+            context, views, appWidgetId, if (showEvents) sizeEvents else sizeTasks,
+            primaryColor, secondaryColor, prefs, showEvents, showTasks, preview
+        )
+        showEventsPage(views, showEvents, unifiedAgenda)
+        views.setViewVisibility(R.id.button_events_switch, View.GONE)
+        applyEventsTap(context, views, prefs, !showEvents && showTasks, appWidgetId)
     }
 
-    /**
-     * Picks the visible page by visibility, never setDisplayedChild: the launcher re-applies every cached
-     * action on each partial update (battery, steps, alarm), and ViewFlipper replays its page animation on
-     * every setDisplayedChild call, even for the page already showing. Only the tap switch animates
-     * (UpdateMode.EVENTS_PAGE); the provider then sends a full update so the cache holds this instead.
-     */
+    /** Picks the visible page by visibility so unrelated partial updates cannot replay a page animation. */
     private fun showEventsPage(views: RemoteViews, eventsShowing: Boolean, combined: Boolean = false) {
         views.setViewVisibility(R.id.events_page, if (!combined && eventsShowing) View.VISIBLE else View.GONE)
         views.setViewVisibility(R.id.tasks_page, if (!combined && !eventsShowing) View.VISIBLE else View.GONE)
@@ -132,7 +112,8 @@ object WidgetRenderer {
         secondaryColor: WidgetColor,
         prefs: SharedPreferences,
         showEvents: Boolean,
-        showTasks: Boolean
+        showTasks: Boolean,
+        preview: Boolean = false
     ) {
         val daysAhead = AgendaOptions.daysAhead(prefs, AgendaOptions.TASK_DAYS)
         val showOverdue = prefs.getBoolean("show_overdue_tasks", true)
@@ -146,7 +127,7 @@ object WidgetRenderer {
         } else emptyList()
         val tasks = if (showTasks) TasksFetcher.fetchActiveTasks(
             context, Int.MAX_VALUE, daysAhead, showOverdue,
-            prefs.getBoolean("show_completed_tasks", false),
+            !TasksFetcher.hideCompleted(prefs),
             prefs.getBoolean("show_undated_tasks", true)
         ).orEmpty() else emptyList()
         val today = java.time.LocalDate.now()
@@ -161,7 +142,7 @@ object WidgetRenderer {
         val isCollapsed = prefs.getBoolean("overdue_tasks_collapsed", false)
 
         views.setTextViewTextSize(R.id.text_agenda_combined, android.util.TypedValue.COMPLEX_UNIT_SP, textSizeSp)
-        secondaryColor.applyTextColor(views, R.id.text_agenda_combined)
+        (if (preview) primaryColor else secondaryColor).applyTextColor(views, R.id.text_agenda_combined)
         views.setViewVisibility(R.id.text_agenda_overdue_toggle, if (hasOverdueSection) View.VISIBLE else View.GONE)
         if (hasOverdueSection) {
             TasksFetcher.bindOverdueHeading(
@@ -172,10 +153,13 @@ object WidgetRenderer {
                     action = AwidgetProvider.ACTION_TOGGLE_OVERDUE_TASKS
                     data = android.net.Uri.parse("lwidget://widget/$appWidgetId/overdue_tasks")
                     putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+                    // A tap must not wait in the background broadcast queue
+                    addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
                 }
                 views.setOnClickPendingIntent(
                     R.id.text_agenda_overdue_toggle,
-                    PendingIntent.getBroadcast(context, appWidgetId + 13, toggleIntent, PendingIntent.FLAG_IMMUTABLE)
+                    PendingIntent.getBroadcast(context, appWidgetId + 13, toggleIntent,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
                 )
             }
         }
@@ -209,7 +193,7 @@ object WidgetRenderer {
                 builder.setSpan(target, start, end, android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
             if (task != null && enlargeToday && end > start) {
-                val scale = prefs.getFloat("size_tasks", 14f) / textSizeSp * if (todayItem) 1.2f else 1f
+                val scale = prefs.getFloat("size_tasks", 14f) / textSizeSp * if (todayItem) AgendaRowsStore.TODAY_SCALE else 1f
                 builder.setSpan(android.text.style.RelativeSizeSpan(scale), start, end,
                     android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
             } else {
@@ -222,10 +206,13 @@ object WidgetRenderer {
                 builder.setSpan(android.text.style.ForegroundColorSpan(secondaryColor.argb), start, end, android.text.Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
             if (task != null && end > start) {
-                val color = if (overdue && prefs.getBoolean("overdue_tasks_red", false)) {
-                    context.getColor(R.color.widget_overdue_task)
-                } else secondaryColor.argb
-                TasksFetcher.styleTask(builder, start, end, task, color, prefs.getBoolean("bold_tasks", false))
+                val red = overdue && prefs.getBoolean("overdue_tasks_red", false)
+                val color = when {
+                    red -> context.getColor(R.color.widget_overdue_task)
+                    preview -> primaryColor.argb
+                    else -> secondaryColor.argb
+                }
+                TasksFetcher.styleTask(builder, start, end, task, color, !red && prefs.getBoolean("bold_tasks", false))
             }
         }
 
@@ -311,12 +298,12 @@ object WidgetRenderer {
             else context.getString(R.string.widget_no_events_today)
             builder.append(empty)
         }
-        views.setTextViewText(R.id.text_agenda_combined, builder)
+        views.setTextViewText(R.id.text_agenda_combined, if (preview) AgendaPreviewText.limit(builder) else builder)
         AgendaRowsStore.save(context, appWidgetId, AgendaRowsStore.COMBINED, builder, primaryColor.argb, textSizeSp)
         views.setViewVisibility(R.id.text_agenda_combined, View.VISIBLE)
     }
 
-    private fun hideLegacyAgendaText(views: RemoteViews) {
+    private fun hideLegacyAgendaText(views: RemoteViews, hideCombinedText: Boolean = true) {
         val eventTextIds = intArrayOf(
             R.id.text_event_1, R.id.text_event_2, R.id.text_event_3, R.id.text_event_4, R.id.text_event_5,
             R.id.text_event_6, R.id.text_event_7, R.id.text_event_8, R.id.text_event_9, R.id.text_event_10
@@ -327,22 +314,29 @@ object WidgetRenderer {
         )
         eventTextIds.forEach { views.setViewVisibility(it, View.GONE) }
         taskTextIds.forEach { views.setViewVisibility(it, View.GONE) }
-        views.setViewVisibility(R.id.text_agenda_combined, View.GONE)
+        if (hideCombinedText) views.setViewVisibility(R.id.text_agenda_combined, View.GONE)
     }
 
     private fun configureAgendaLists(
         context: Context,
         views: RemoteViews,
         appWidgetId: Int,
-        eventsShowing: Boolean,
-        tasksShowing: Boolean,
-        combined: Boolean
+        combined: Boolean,
+        preview: Boolean = false
     ) {
-        hideLegacyAgendaText(views)
+        views.setViewVisibility(R.id.list_agenda_events, View.GONE)
+        views.setViewVisibility(R.id.list_agenda_tasks, View.GONE)
+        val showPreviewText = combined && preview
+        views.setViewVisibility(R.id.list_agenda_combined, if (combined && !preview) View.VISIBLE else View.GONE)
+        views.setViewVisibility(R.id.text_agenda_combined, if (showPreviewText) View.VISIBLE else View.GONE)
 
-        views.setViewVisibility(R.id.list_agenda_events, if (!combined && eventsShowing) View.VISIBLE else View.GONE)
-        views.setViewVisibility(R.id.list_agenda_tasks, if (!combined && tasksShowing) View.VISIBLE else View.GONE)
-        views.setViewVisibility(R.id.list_agenda_combined, if (combined) View.VISIBLE else View.GONE)
+        // RemoteViews list adapters render the unified agenda, interleaving task and event rows.
+        if (!combined) return
+
+        hideLegacyAgendaText(views, hideCombinedText = !showPreviewText)
+
+        // A locally applied RemoteViews preview has no AppWidgetManager to populate a list adapter.
+        if (preview) return
 
         if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) return
         fun adapterIntent(kind: String) = Intent(context, AgendaWidgetService::class.java).apply {
@@ -350,21 +344,11 @@ object WidgetRenderer {
             putExtra(AgendaWidgetService.EXTRA_KIND, kind)
             data = android.net.Uri.parse("lwidget://widget/$appWidgetId/agenda/$kind")
         }
-        views.setRemoteAdapter(R.id.list_agenda_events, adapterIntent(AgendaRowsStore.EVENTS))
-        views.setRemoteAdapter(R.id.list_agenda_tasks, adapterIntent(AgendaRowsStore.TASKS))
         views.setRemoteAdapter(R.id.list_agenda_combined, adapterIntent(AgendaRowsStore.COMBINED))
     }
 
-    /** Down arrow while Events show (Tasks are next), up arrow while Tasks show (back to Events). */
-    private fun applyEventsSwitchArrow(views: RemoteViews, eventsShowing: Boolean) {
-        views.setImageViewResource(
-            R.id.button_events_switch,
-            if (eventsShowing) R.drawable.ic_chevron_down else R.drawable.ic_chevron_up
-        )
-    }
-
     /** Tapping the block opens Tasks.org while the tasks page is showing, otherwise it fully redraws this widget. */
-    /** A tap anywhere on the block opens the Tasks app on the tasks page, else the calendar app (as the date does). */
+    /** A tap opens Tasks for a Tasks-only agenda, otherwise the selected calendar app. */
     private fun applyEventsTap(context: Context, views: RemoteViews, prefs: SharedPreferences, tasksPageShowing: Boolean, appWidgetId: Int) {
         val tasksIntent = if (tasksPageShowing) getLaunchIntent(context, "org.tasks") else null
         val tapIntent = if (tasksIntent != null) {
@@ -420,7 +404,12 @@ object WidgetRenderer {
         }
     }
 
-    fun buildRemoteViews(context: Context, appWidgetId: Int, mode: UpdateMode = UpdateMode.FULL): RemoteViews {
+    fun buildRemoteViews(
+        context: Context,
+        appWidgetId: Int,
+        mode: UpdateMode = UpdateMode.FULL,
+        preview: Boolean = false
+    ): RemoteViews {
         val globalPrefs = context.getSharedPreferences("com.leanbitlab.lwidget.PREFS", Context.MODE_PRIVATE)
         val prefs = if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
             val wPrefs = context.getSharedPreferences("com.leanbitlab.lwidget.PREFS_$appWidgetId", Context.MODE_PRIVATE)
@@ -507,9 +496,7 @@ object WidgetRenderer {
         }
         val sizeTasks = prefs.getFloat("size_tasks", 14f)
 
-        // Events and Tasks share one block. When both are on, the saved page decides which one shows.
-        val (showEventsNow, showTasksNow) = eventsTasksSelection(showEvents, showTasks, prefs.getInt("events_page", 0))
-        val canSwitchEventsTasks = showEvents && showTasks
+        // Events and Tasks always share one agenda when Tasks are enabled.
 
         val fontStyle = prefs.getInt("font_style", 0)
         val bgColorIdx = prefs.getInt("bg_color_idx", 0)
@@ -559,7 +546,7 @@ object WidgetRenderer {
             val primaryColor = ColorResolver.resolveWidgetColor(context, prefs, useDynamicColors, textColorPrimaryIdx, isPrimary = true, isLight = useLightTheme, followSystem = followSystem)
             val secondaryColor = ColorResolver.resolveWidgetColor(context, prefs, useDynamicColors, textColorSecondaryIdx, isPrimary = false, isLight = useLightTheme, followSystem = followSystem)
             if (showEvents) CalendarFetcher.loadCalendarEvents(context, calViews, sizeEvents, primaryColor, secondaryColor, prefs, appWidgetId)
-            if (showEvents && showTasks && prefs.getBoolean("combine_events_tasks", false)) {
+            if (showTasks) {
                 bindCombinedAgenda(
                     context,
                     calViews,
@@ -572,14 +559,16 @@ object WidgetRenderer {
                     showTasks
                 )
             }
-            hideLegacyAgendaText(calViews)
+            if (showTasks) {
+                hideLegacyAgendaText(calViews)
+            }
             return calViews
         } else if (mode == UpdateMode.TASKS_ONLY) {
             val taskViews = RemoteViews(context.packageName, layoutId)
             val primaryColor = ColorResolver.resolveWidgetColor(context, prefs, useDynamicColors, textColorPrimaryIdx, isPrimary = true, isLight = useLightTheme, followSystem = followSystem)
             val secondaryColor = ColorResolver.resolveWidgetColor(context, prefs, useDynamicColors, textColorSecondaryIdx, isPrimary = false, isLight = useLightTheme, followSystem = followSystem)
             if (showTasks) TasksFetcher.loadTasks(context, taskViews, sizeTasks, primaryColor, secondaryColor, prefs, appWidgetId)
-            if (showEvents && showTasks && prefs.getBoolean("combine_events_tasks", false)) {
+            if (showTasks) {
                 bindCombinedAgenda(
                     context,
                     taskViews,
@@ -592,16 +581,10 @@ object WidgetRenderer {
                     showTasks
                 )
             }
-            hideLegacyAgendaText(taskViews)
+            if (showTasks) {
+                hideLegacyAgendaText(taskViews)
+            }
             return taskViews
-        } else if (mode == UpdateMode.EVENTS_PAGE) {
-            // Only the page changes: both pages already hold their own lines. setDisplayedChild plays the
-            // switch animation; the provider follows up with a full update so ticks do not replay it.
-            val pageViews = RemoteViews(context.packageName, layoutId)
-            pageViews.setDisplayedChild(R.id.events_flipper, if (showEventsNow) 0 else 1)
-            applyEventsSwitchArrow(pageViews, showEventsNow)
-            applyEventsTap(context, pageViews, prefs, showTasksNow, appWidgetId)
-            return pageViews
         }
 
         // Full render only: partial updates above never touch weather, so skip the JSON parse
@@ -858,7 +841,7 @@ object WidgetRenderer {
         val leftHasContent = (showTime || showWorldClock || showDate)
         if (eventsVisible) {
             val topMargin = if (leftHasContent) dpToPx(4f) else {
-                val size = if (showEventsNow) sizeEvents else sizeTasks
+                val size = if (showEvents) sizeEvents else sizeTasks
                 val intrinsicGap = size * 0.18f
                 maxOf(0, dpToPx(paddingVal - intrinsicGap))
             }
@@ -953,20 +936,13 @@ object WidgetRenderer {
         val dataPendingIntent = PendingIntent.getActivity(context, 4, dataIntent, PendingIntent.FLAG_IMMUTABLE)
         views.setOnClickPendingIntent(R.id.text_data_usage, dataPendingIntent)
 
-        // Events or Tasks (one block; a small switch flips between them when both are on)
-        val combineEventsAndTasks = showEvents && showTasks && prefs.getBoolean("combine_events_tasks", false)
+        // Tasks use the shared agenda regardless of whether Events are enabled.
+        val unifiedAgenda = showTasks
         applyEventsBlock(
-            context, views, appWidgetId, showEvents, showTasks, showEventsNow, canSwitchEventsTasks,
-            combineEventsAndTasks, sizeEvents, sizeTasks, primaryColor, secondaryColor, prefs
+            context, views, appWidgetId, showEvents, showTasks,
+            sizeEvents, sizeTasks, preview, primaryColor, secondaryColor, prefs
         )
-        configureAgendaLists(
-            context,
-            views,
-            appWidgetId,
-            showEventsNow,
-            showTasksNow,
-            combineEventsAndTasks
-        )
+        configureAgendaLists(context, views, appWidgetId, unifiedAgenda, preview)
 
         val settingsIntent = Intent(context, MainActivity::class.java).apply {
             putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
@@ -992,8 +968,78 @@ object WidgetRenderer {
         return views
     }
 
+    private val agendaPushLock = Any()
+    private val renderSequence = java.util.concurrent.atomic.AtomicLong()
+    private val latestRenderSequences = HashMap<Int, Long>() // guarded by agendaPushLock
+    private val agendaBuildLocks = HashMap<Int, Any>() // guarded by agendaPushLock
+
+    private data class AgendaTapState(
+        val overdueCollapsed: Boolean,
+        val showEvents: Boolean,
+        val showTasks: Boolean
+    )
+
+    /** Only swaps the overdue triangle, so a tap is answered before the slower agenda redraw. */
+    fun updateOverdueToggleIcon(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int, prefs: SharedPreferences, collapsed: Boolean) {
+        val views = RemoteViews(context.packageName, getLayout(prefs.getInt("font_style", 0)))
+        val icon = if (collapsed) R.drawable.ic_overdue_collapsed else R.drawable.ic_overdue_expanded
+        views.setTextViewCompoundDrawablesRelative(R.id.text_tasks_overdue_toggle, 0, 0, icon, 0)
+        views.setTextViewCompoundDrawablesRelative(R.id.text_agenda_overdue_toggle, 0, 0, icon, 0)
+        appWidgetManager.partiallyUpdateAppWidget(appWidgetId, views)
+    }
+
+    internal fun buildPreviewRemoteViews(context: Context, appWidgetId: Int): RemoteViews {
+        val buildLock = synchronized(agendaPushLock) { agendaBuildLocks.getOrPut(appWidgetId) { Any() } }
+        return synchronized(buildLock) { buildRemoteViews(context, appWidgetId, UpdateMode.FULL, preview = true) }
+    }
+
     fun updateAppWidget(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int, mode: UpdateMode = UpdateMode.FULL) {
-        val views = buildRemoteViews(context, appWidgetId, mode)
+        val build = { buildRemoteViews(context, appWidgetId, mode) }
+        val push = { views: RemoteViews -> pushAppWidget(appWidgetManager, appWidgetId, mode, views) }
+        when (mode) {
+            UpdateMode.FULL, UpdateMode.TASKS_ONLY, UpdateMode.CALENDAR_ONLY ->
+                pushLatest(appWidgetId, { tappedState(context, appWidgetId) }, build, push)
+            else -> push(build())
+        }
+    }
+
+    /** What taps on the widget change: a render that started before a tap must not be shown after it. */
+    private fun tappedState(context: Context, appWidgetId: Int): AgendaTapState {
+        val prefs = FallbackPreferences(
+            context.getSharedPreferences("com.leanbitlab.lwidget.PREFS_$appWidgetId", Context.MODE_PRIVATE),
+            context.getSharedPreferences("com.leanbitlab.lwidget.PREFS", Context.MODE_PRIVATE)
+        )
+        return AgendaTapState(
+            prefs.getBoolean("overdue_tasks_collapsed", false),
+            prefs.getBoolean("show_events", false),
+            prefs.getBoolean("show_tasks", false)
+        )
+    }
+
+    /** Agenda row snapshots are written while building, so builds for one widget must not overlap. */
+    internal fun <T> pushLatest(widgetId: Int, state: () -> Any, build: () -> T, push: (T) -> Unit) {
+        while (true) {
+            val sequence = renderSequence.incrementAndGet()
+            val buildLock = synchronized(agendaPushLock) {
+                latestRenderSequences[widgetId] = sequence
+                agendaBuildLocks.getOrPut(widgetId) { Any() }
+            }
+            synchronized(buildLock) {
+                if (synchronized(agendaPushLock) { latestRenderSequences[widgetId] != sequence }) return
+                val stateBefore = state()
+                val result = build()
+                synchronized(agendaPushLock) {
+                    if (latestRenderSequences[widgetId] != sequence) return
+                    if (state() == stateBefore) {
+                        push(result)
+                        return
+                    }
+                }
+            }
+        }
+    }
+
+    private fun pushAppWidget(appWidgetManager: AppWidgetManager, appWidgetId: Int, mode: UpdateMode, views: RemoteViews) {
         if (mode == UpdateMode.FULL) {
             appWidgetManager.updateAppWidget(appWidgetId, views)
             intArrayOf(R.id.list_agenda_events, R.id.list_agenda_tasks, R.id.list_agenda_combined)
@@ -1001,8 +1047,7 @@ object WidgetRenderer {
         } else {
             appWidgetManager.partiallyUpdateAppWidget(appWidgetId, views)
             when (mode) {
-                UpdateMode.CALENDAR_ONLY -> intArrayOf(R.id.list_agenda_events, R.id.list_agenda_combined)
-                UpdateMode.TASKS_ONLY -> intArrayOf(R.id.list_agenda_tasks, R.id.list_agenda_combined)
+                UpdateMode.CALENDAR_ONLY, UpdateMode.TASKS_ONLY -> intArrayOf(R.id.list_agenda_combined)
                 else -> intArrayOf()
             }.forEach { appWidgetManager.notifyAppWidgetViewDataChanged(appWidgetId, it) }
         }

@@ -148,7 +148,7 @@
     <!-- Widget content -->
     <string name="label_today">Bugün</string>
     <string name="label_yesterday">Dün</string>
-    <string name="row_enlarge_today_agenda" formatted="false">Bugünün etkinlik ve görevlerini %20 büyüt</string>
+    <string name="row_enlarge_today_agenda" formatted="false">Bugünün etkinlik ve görevlerini %25 büyüt</string>
     <string name="label_tomorrow">Yarın</string>
     <string name="label_today_time">Bugün %1$s</string>
     <string name="label_tomorrow_time">Yarın %1$s</string>

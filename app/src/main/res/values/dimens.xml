@@ -2,4 +2,5 @@
 <resources>
     <!-- Base inner radius -->
     <dimen name="widget_radius_inner">24dp</dimen>
+    <dimen name="settings_preview_max_height">320dp</dimen>
 </resources>

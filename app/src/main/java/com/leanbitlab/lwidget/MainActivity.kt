@@ -32,6 +32,7 @@ import android.view.View
 import android.widget.AutoCompleteTextView
 import android.widget.ImageView
 import android.widget.ListView
+import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
@@ -49,6 +50,7 @@ import com.google.android.material.slider.Slider
 import com.google.android.material.switchmaterial.SwitchMaterial
 import com.google.android.material.tabs.TabLayout
 import android.view.MotionEvent
+import com.leanbitlab.lwidget.tasks.TasksFetcher
 import androidx.core.widget.NestedScrollView
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import androidx.transition.AutoTransition
@@ -157,7 +159,6 @@ class MainActivity : AppCompatActivity() {
         val fab = findViewById<ExtendedFloatingActionButton>(R.id.fab_update)
         fab.setOnClickListener {
             updateWidget()
-            updateLivePreview()
         }
 
         val rootLayout = findViewById<androidx.coordinatorlayout.widget.CoordinatorLayout>(R.id.coordinator_layout)
@@ -289,18 +290,60 @@ class MainActivity : AppCompatActivity() {
     internal fun updateLivePreview() {
         val previewContainer = findViewById<android.widget.FrameLayout>(R.id.preview_container)
         try {
-            val remoteViews = AwidgetProvider.Companion.buildAppWidgetRemoteViews(this, currentWidgetId, UpdateMode.FULL)
+            val remoteViews = AwidgetProvider.Companion.buildPreviewRemoteViews(this, currentWidgetId)
             val view = remoteViews.apply(applicationContext, previewContainer)
-            // With events and tasks both on, the preview shows the events page only
-            if (prefs.getBoolean("show_events", false) && prefs.getBoolean("show_tasks", false)) {
-                view.findViewById<View>(R.id.events_page)?.visibility = View.VISIBLE
-                view.findViewById<View>(R.id.tasks_page)?.visibility = View.GONE
-            }
+            populatePreviewAgenda(view)
             previewContainer.removeAllViews()
             previewContainer.addView(view)
         } catch (e: Exception) {
             Log.w("MainActivity", "Failed to render live preview", e)
         }
+    }
+
+    /** Render preview rows with the same row layouts used by the widget's agenda adapter. */
+    private fun populatePreviewAgenda(root: View) {
+        val showTasks = prefs.getBoolean("show_tasks", false) &&
+            (checkSelfPermission(TasksFetcher.PERMISSION_READ_TASKS_ORG) == PackageManager.PERMISSION_GRANTED ||
+                checkSelfPermission(TasksFetcher.PERMISSION_READ_TASKS_ASTRID) == PackageManager.PERMISSION_GRANTED)
+        val combined = showTasks
+        val kind = if (combined) AgendaRowsStore.COMBINED else AgendaRowsStore.EVENTS
+        val page = root.findViewById<LinearLayout>(
+            if (combined) R.id.events_combined_page else R.id.events_page
+        ) ?: return
+        val rowsSnapshot = AgendaRowsStore.loadSnapshot(this, currentWidgetId, kind)
+
+        val replaceIds = if (combined) {
+            intArrayOf(R.id.text_agenda_combined, R.id.list_agenda_combined)
+        } else {
+            intArrayOf(
+                R.id.list_agenda_events, R.id.text_event_1, R.id.text_event_2, R.id.text_event_3,
+                R.id.text_event_4, R.id.text_event_5, R.id.text_event_6, R.id.text_event_7,
+                R.id.text_event_8, R.id.text_event_9, R.id.text_event_10
+            )
+        }
+        replaceIds.forEach { id -> root.findViewById<View>(id)?.let(page::removeView) }
+
+        val rowContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val rows = rowsSnapshot.rows
+        val displayRows = if (rows.size > 10 && rows.isNotEmpty()) {
+            rows.take(9) + rows.last().copy(
+                text = "…", bold = false, boldStart = -1, boldEnd = -1,
+                strikeStart = -1, strikeEnd = -1, targetType = null, targetId = -1L
+            )
+        } else rows.take(10)
+        displayRows.forEach { row ->
+            val rowView = AgendaRowViews.create(this, row, rowsSnapshot.textSizeSp, currentWidgetId)
+                .apply(this, rowContainer)
+            rowContainer.addView(rowView, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ))
+        }
+        val insertAt = if (combined) minOf(1, page.childCount) else 0
+        page.addView(rowContainer, insertAt, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
     }
 
     override fun onResume() {
@@ -334,8 +377,6 @@ class MainActivity : AppCompatActivity() {
                  prefs.edit().putBoolean("show_steps", true).apply()
                  val stepsToggle = findViewById<View>(R.id.row_steps_toggle)
                  stepsToggle?.findViewById<com.google.android.material.switchmaterial.SwitchMaterial>(R.id.row_switch)?.isChecked = true
-                 findViewById<View>(R.id.row_steps_size)?.visibility = View.VISIBLE
-                 findViewById<View>(R.id.row_steps_bold)?.visibility = View.VISIBLE
                  StepCounterService.startServiceIfEnabled(this)
                  updateWidget()
                  updateToggleAvailability()
@@ -347,7 +388,6 @@ class MainActivity : AppCompatActivity() {
              if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
                  prefs.edit().putBoolean("show_weather_condition", true).apply()
                  findViewById<View>(R.id.row_weather_toggle).findViewById<com.google.android.material.switchmaterial.SwitchMaterial>(R.id.row_switch).isChecked = true
-                 findViewById<View>(R.id.row_weather_size).visibility = View.VISIBLE
                  updateWidget()
                  updateToggleAvailability()
 
@@ -363,6 +403,8 @@ class MainActivity : AppCompatActivity() {
     internal val accordionHeaders = mutableMapOf<String, View>()
     internal val nestedViews = mutableMapOf<String, View>()
     internal val nestedHeaders = mutableMapOf<String, View>()
+    /** Every expandable settings section by its expanded-state pref key. */
+    internal val expandableSections = mutableMapOf<String, ExpandableSection>()
 
     private val tabStubIds = intArrayOf(R.id.stub_tab_style, R.id.stub_tab_content, R.id.stub_tab_layout, R.id.stub_tab_system)
     internal val tabContainerIds = intArrayOf(R.id.container_tab_style, R.id.container_tab_content, R.id.container_tab_layout, R.id.container_tab_system)

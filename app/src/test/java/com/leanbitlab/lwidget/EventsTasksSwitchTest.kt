@@ -68,7 +68,7 @@ class EventsTasksSwitchTest {
             fun due(days: Long) = LocalDate.now().plusDays(days).atTime(12, 0)
                 .atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
             return MatrixCursor(projection!!).apply {
-                addRow(arrayOf("Overdue", 1, 0, due(-1), 31L))
+                addRow(arrayOf("Overdue", System.currentTimeMillis(), 0, due(-1), 31L))
                 addRow(arrayOf("Overdue again", 0, 0, due(-1), 32L))
                 addRow(arrayOf("Upcoming", 0, 0, due(1), 33L))
                 addRow(arrayOf("Undated", 0, 0, 0L, 34L))
@@ -152,18 +152,16 @@ class EventsTasksSwitchTest {
     }
 
     @Test
-    fun todaySizePersistsForSeparateAndCombinedAgendasInEveryGroupingMode() {
+    fun todaySizePersistsForUnifiedAgendaInEveryGroupingMode() {
         ShadowContentResolver.registerProviderInternal("com.android.calendar", TodayProvider(true))
         ShadowContentResolver.registerProviderInternal("org.tasks", TodayProvider(false))
         setPrefs(showEvents = true, showTasks = true)
         val prefs = context.getSharedPreferences("com.leanbitlab.lwidget.PREFS", Context.MODE_PRIVATE)
         prefs.edit().putFloat("size_events", 10f).putFloat("size_tasks", 15f).commit()
         val service = org.robolectric.Robolectric.buildService(AgendaWidgetService::class.java).create().get()
-        for (combined in listOf(false, true)) {
-            for ((group, noRepeat) in listOf(false to false, true to false, false to true)) {
+        for ((group, noRepeat) in listOf(false to false, true to false, false to true)) {
                 for (enlarge in listOf(false, true)) {
-                    prefs.edit().putBoolean("combine_events_tasks", combined)
-                        .putBoolean("agenda_group_by_date", group)
+                    prefs.edit().putBoolean("agenda_group_by_date", group)
                         .putBoolean("agenda_no_repeat_date", noRepeat)
                         .putBoolean("enlarge_today_agenda", enlarge).commit()
                     render()
@@ -184,18 +182,16 @@ class EventsTasksSwitchTest {
                                 row.findViewById<android.widget.TextView>(R.id.text_agenda_prefix_second).textSize, 0.02f)
                         }
                     }
-                    val events = if (combined) AgendaRowsStore.COMBINED else AgendaRowsStore.EVENTS
-                    val tasks = if (combined) AgendaRowsStore.COMBINED else AgendaRowsStore.TASKS
-                    check(events, "Event 0", if (enlarge) 12f else 10f)
-                    check(events, "Event 1", 10f)
-                    check(tasks, "Task 0", if (enlarge) 18f else if (combined) 10f else 15f)
-                    check(tasks, "Task 1", if (combined && !enlarge) 10f else 15f)
+                    val agenda = AgendaRowsStore.COMBINED
+                    check(agenda, "Event 0", if (enlarge) 12.5f else 10f)
+                    check(agenda, "Event 1", 10f)
+                    check(agenda, "Task 0", if (enlarge) 18.75f else 10f)
+                    check(agenda, "Task 1", if (enlarge) 15f else 10f)
                     if (group) {
-                        val heading = AgendaRowsStore.load(context, widgetId, events).first { it.targetType == null }
+                        val heading = AgendaRowsStore.load(context, widgetId, agenda).first { it.targetType == null }
                         assertEquals(1f, heading.sizeScale, 0.001f)
                     }
                 }
-            }
         }
     }
 
@@ -224,11 +220,10 @@ class EventsTasksSwitchTest {
         context.getSharedPreferences("com.leanbitlab.lwidget.PREFS_$widgetId", Context.MODE_PRIVATE).edit().clear().commit()
     }
 
-    private fun setPrefs(showEvents: Boolean, showTasks: Boolean, page: Int = 0) {
+    private fun setPrefs(showEvents: Boolean, showTasks: Boolean) {
         context.getSharedPreferences("com.leanbitlab.lwidget.PREFS", Context.MODE_PRIVATE).edit()
             .putBoolean("show_events", showEvents)
             .putBoolean("show_tasks", showTasks)
-            .putInt("events_page", page)
             .commit()
     }
 
@@ -238,26 +233,12 @@ class EventsTasksSwitchTest {
     }
 
     @Test
-    fun selectionShowsOnePageAtATime() {
-        assertEquals(true to false, WidgetRenderer.eventsTasksSelection(true, true, 0))
-        assertEquals(false to true, WidgetRenderer.eventsTasksSelection(true, true, 1))
-        assertEquals(true to false, WidgetRenderer.eventsTasksSelection(true, false, 1))
-        assertEquals(false to true, WidgetRenderer.eventsTasksSelection(false, true, 0))
-        assertEquals(false to false, WidgetRenderer.eventsTasksSelection(false, false, 0))
-    }
-
-    @Test
     fun quickButtonsDoNotReduceAgendaWidth() {
         ShadowContentResolver.registerProviderInternal("com.android.calendar", AgendaProvider(true))
         ShadowContentResolver.registerProviderInternal("org.tasks", AgendaProvider(false))
         val prefs = context.getSharedPreferences("com.leanbitlab.lwidget.PREFS", Context.MODE_PRIVATE)
-        for ((page, combined, listId) in listOf(
-            Triple(0, false, R.id.list_agenda_events),
-            Triple(1, false, R.id.list_agenda_tasks),
-            Triple(0, true, R.id.list_agenda_combined)
-        )) {
-            setPrefs(showEvents = true, showTasks = true, page = page)
-            prefs.edit().putBoolean("combine_events_tasks", combined).commit()
+        for (listId in listOf(R.id.list_agenda_combined)) {
+            setPrefs(showEvents = true, showTasks = true)
             fun agendaWidth(quickButtons: Boolean): Int {
                 prefs.edit().putBoolean("show_quick_buttons", quickButtons).commit()
                 val root = render()
@@ -274,98 +255,62 @@ class EventsTasksSwitchTest {
     }
 
     @Test
-    fun itemTargetsSurviveSeparateAndCombinedGroupingAndRefresh() {
+    fun itemTargetsSurviveUnifiedGroupingAndRefresh() {
         ShadowContentResolver.registerProviderInternal("com.android.calendar", AgendaProvider(true))
         ShadowContentResolver.registerProviderInternal("org.tasks", AgendaProvider(false))
         setPrefs(showEvents = true, showTasks = true)
         val prefs = context.getSharedPreferences("com.leanbitlab.lwidget.PREFS", Context.MODE_PRIVATE)
-        for (combined in listOf(false, true)) {
-            prefs.edit().putBoolean("combine_events_tasks", combined)
-                .putBoolean("agenda_group_by_date", true).commit()
-            repeat(2) {
-                render()
-                val events = AgendaRowsStore.load(context, widgetId,
-                    if (combined) AgendaRowsStore.COMBINED else AgendaRowsStore.EVENTS)
-                val tasks = AgendaRowsStore.load(context, widgetId,
-                    if (combined) AgendaRowsStore.COMBINED else AgendaRowsStore.TASKS)
-                assertEquals(1L, events.single { it.text.contains("Future event") }.targetId)
-                assertEquals(AgendaRowsStore.EVENT, events.single { it.text.contains("Future event") }.targetType)
-                assertEquals(21L, tasks.single { it.text.contains("Future task") }.targetId)
-                assertEquals(AgendaRowsStore.TASK, tasks.single { it.text.contains("Future task") }.targetType)
-                assertTrue(events.any { it.bold && it.targetType == null })
+        prefs.edit().putBoolean("agenda_group_by_date", true).commit()
+        render()
+        val rows = AgendaRowsStore.load(context, widgetId, AgendaRowsStore.COMBINED)
+        assertEquals(1L, rows.single { it.text.contains("Future event") }.targetId)
+        assertEquals(AgendaRowsStore.EVENT, rows.single { it.text.contains("Future event") }.targetType)
+        assertEquals(21L, rows.single { it.text.contains("Future task") }.targetId)
+        assertEquals(AgendaRowsStore.TASK, rows.single { it.text.contains("Future task") }.targetType)
+        assertTrue(rows.any { it.bold && it.targetType == null })
+    }
+
+    @Test
+    fun tasksShowWhenEventsAreDisabled() {
+        ShadowContentResolver.registerProviderInternal("org.tasks", AgendaProvider(false))
+        setPrefs(showEvents = false, showTasks = true)
+        val root = render()
+
+        assertEquals(View.VISIBLE, root.findViewById<View>(R.id.events_combined_page).visibility)
+        assertEquals(View.VISIBLE, root.findViewById<View>(R.id.list_agenda_combined).visibility)
+        assertEquals(View.GONE, root.findViewById<View>(R.id.tasks_page).visibility)
+        assertTrue(AgendaRowsStore.load(context, widgetId, AgendaRowsStore.COMBINED)
+            .any { it.text.contains("Future task") })
+    }
+
+    @Test
+    fun aRenderOutdatedByATapIsRebuiltBeforeItIsPushed() {
+        var collapsed = false
+        var builds = 0
+        val pushed = mutableListOf<Boolean>()
+        WidgetRenderer.pushLatest(widgetId, { collapsed }, {
+            val seen = collapsed
+            if (builds++ == 0) collapsed = true // tap while the first render is running
+            seen
+        }, { pushed.add(it) })
+        assertEquals(listOf(true), pushed)
+    }
+
+    @Test
+    fun aSlowRenderDoesNotOverwriteANewerOne() {
+        var data = "old"
+        var builds = 0
+        val pushed = mutableListOf<String>()
+        WidgetRenderer.pushLatest(widgetId, { Unit }, {
+            val seen = data
+            if (builds++ == 0) {
+                // A newer render starts and finishes while this one is still building
+                data = "new"
+                WidgetRenderer.pushLatest(widgetId, { Unit }, { data }, { pushed.add(it) })
             }
-        }
-    }
-
-    private fun flipper(root: View) = root.findViewById<ViewFlipper>(R.id.events_flipper)
-
-    /** 0 = events page showing, 1 = tasks page showing (full renders pick the page by visibility). */
-    private fun shownPage(root: View): Int {
-        val events = root.findViewById<View>(R.id.events_page).visibility == View.VISIBLE
-        val tasks = root.findViewById<View>(R.id.tasks_page).visibility == View.VISIBLE
-        assertTrue("exactly one page must show", events != tasks)
-        return if (events) 0 else 1
-    }
-
-    @Test
-    fun switchShowsWhenBothAreOnAndFlipperFollowsTheSavedPage() {
-        setPrefs(showEvents = true, showTasks = true, page = 0)
-        val onEvents = render()
-        assertEquals(View.VISIBLE, onEvents.findViewById<View>(R.id.button_events_switch).visibility)
-        assertTrue(onEvents.findViewById<View>(R.id.button_events_switch).hasOnClickListeners())
-        assertEquals(0, shownPage(onEvents))
-
-        setPrefs(showEvents = true, showTasks = true, page = 1)
-        val onTasks = render()
-        assertEquals(View.VISIBLE, onTasks.findViewById<View>(R.id.button_events_switch).visibility)
-        assertEquals(1, shownPage(onTasks))
-    }
-
-    @Test
-    fun switchIsHiddenAndTheRightPageShowsWhenOnlyOneIsOn() {
-        setPrefs(showEvents = true, showTasks = false, page = 1)
-        val eventsOnly = render()
-        assertEquals(View.GONE, eventsOnly.findViewById<View>(R.id.button_events_switch).visibility)
-        assertEquals(0, shownPage(eventsOnly))
-
-        setPrefs(showEvents = false, showTasks = true, page = 0)
-        val tasksOnly = render()
-        assertEquals(View.GONE, tasksOnly.findViewById<View>(R.id.button_events_switch).visibility)
-        assertEquals(1, shownPage(tasksOnly))
-    }
-
-    @Test
-    fun eachPageHasItsOwnLines() {
-        val root = render()
-        val events = root.findViewById<View>(R.id.events_page)
-        val tasks = root.findViewById<View>(R.id.tasks_page)
-        assertTrue(events.findViewById<View>(R.id.text_event_1) != null)
-        assertTrue(events.findViewById<View>(R.id.text_task_1) == null)
-        assertTrue(tasks.findViewById<View>(R.id.text_task_1) != null)
-        assertTrue(tasks.findViewById<View>(R.id.text_event_1) == null)
-        // The switch is pinned to the widget bottom, outside both pages.
-        assertTrue(events.findViewById<View>(R.id.button_events_switch) == null)
-        assertTrue(tasks.findViewById<View>(R.id.button_events_switch) == null)
-        assertTrue(root.findViewById<View>(R.id.button_events_switch) != null)
-    }
-
-    @Test
-    fun eventsPageUpdateOnlyFlipsThePage() {
-        setPrefs(showEvents = true, showTasks = true, page = 1)
-        val block = render(UpdateMode.EVENTS_PAGE)
-        assertEquals(1, flipper(block).displayedChild)
-        assertTrue(block.findViewById<View>(R.id.events_container).hasOnClickListeners())
-    }
-
-    @Test
-    fun fullRenderNeverUsesSetDisplayedChild() {
-        // The launcher re-applies all cached actions on every partial update, and ViewFlipper replays its
-        // page animation on each setDisplayedChild, even for the same page (seen on a device every tick).
-        // A fresh flipper starts at child 0, so if setDisplayedChild were used for the tasks page it would read 1.
-        setPrefs(showEvents = true, showTasks = true, page = 1)
-        val root = render()
-        assertEquals(1, shownPage(root))
-        assertEquals(0, flipper(root).displayedChild)
+            seen
+        }, { pushed.add(it) })
+        assertEquals(listOf("new"), pushed)
     }
 
     @Test
@@ -404,32 +349,29 @@ class EventsTasksSwitchTest {
     }
 
     @Test
-    fun agendaPartialUpdatesKeepFallbackTextHiddenAndRefreshLists() {
+    fun agendaPartialUpdatesKeepUnifiedListCurrent() {
         ShadowContentResolver.registerProviderInternal("com.android.calendar", AgendaProvider(true))
         ShadowContentResolver.registerProviderInternal("org.tasks", AgendaProvider(false))
         val manager = mock<android.appwidget.AppWidgetManager>()
-        for (combined in listOf(false, true)) {
-            setPrefs(showEvents = true, showTasks = true)
-            context.getSharedPreferences("com.leanbitlab.lwidget.PREFS", Context.MODE_PRIVATE)
-                .edit().putBoolean("combine_events_tasks", combined)
-                .putInt(AgendaOptions.EVENT_DAYS, 1).putInt(AgendaOptions.TASK_DAYS, 1).commit()
-            val root = render()
-            for (mode in listOf(UpdateMode.CALENDAR_ONLY, UpdateMode.TASKS_ONLY, UpdateMode.TICK)) {
-                WidgetRenderer.buildRemoteViews(context, widgetId, mode).reapply(context, root)
-                for (id in listOf(R.id.text_event_1, R.id.text_task_1, R.id.text_agenda_combined)) {
-                    assertEquals("$mode combined=$combined", View.GONE, root.findViewById<View>(id).visibility)
-                }
-            }
+        setPrefs(showEvents = true, showTasks = true)
+        context.getSharedPreferences("com.leanbitlab.lwidget.PREFS", Context.MODE_PRIVATE)
+            .edit().putInt(AgendaOptions.EVENT_DAYS, 1).putInt(AgendaOptions.TASK_DAYS, 1).commit()
+        val root = render()
+        for (mode in listOf(UpdateMode.CALENDAR_ONLY, UpdateMode.TASKS_ONLY, UpdateMode.TICK)) {
+            WidgetRenderer.buildRemoteViews(context, widgetId, mode).reapply(context, root)
+            assertEquals(View.GONE, root.findViewById<View>(R.id.text_event_1).visibility)
+            assertEquals(View.GONE, root.findViewById<View>(R.id.text_task_1).visibility)
+            assertEquals(View.GONE, root.findViewById<View>(R.id.text_agenda_combined).visibility)
         }
         WidgetRenderer.updateAppWidget(context, manager, widgetId, UpdateMode.CALENDAR_ONLY)
         WidgetRenderer.updateAppWidget(context, manager, widgetId, UpdateMode.TASKS_ONLY)
-        verify(manager).notifyAppWidgetViewDataChanged(widgetId, R.id.list_agenda_events)
-        verify(manager).notifyAppWidgetViewDataChanged(widgetId, R.id.list_agenda_tasks)
+        verify(manager, org.mockito.kotlin.never()).notifyAppWidgetViewDataChanged(widgetId, R.id.list_agenda_events)
+        verify(manager, org.mockito.kotlin.never()).notifyAppWidgetViewDataChanged(widgetId, R.id.list_agenda_tasks)
         verify(manager, org.mockito.kotlin.times(2)).notifyAppWidgetViewDataChanged(widgetId, R.id.list_agenda_combined)
     }
 
     @Test
-    fun boldAndOverdueRedApplyToTasksInBothAgendaModes() {
+    fun boldAndOverdueRedApplyToTasksInUnifiedAgenda() {
         ShadowContentResolver.registerProviderInternal("com.android.calendar", AgendaProvider(true))
         ShadowContentResolver.registerProviderInternal("org.tasks", StyledTaskProvider())
         setPrefs(showEvents = true, showTasks = true)
@@ -437,10 +379,11 @@ class EventsTasksSwitchTest {
         prefs.edit().putBoolean("bold_tasks", true).putBoolean("overdue_tasks_red", true)
             .putBoolean("show_completed_tasks", true).putBoolean("agenda_no_repeat_date", true).commit()
         val red = context.getColor(R.color.widget_overdue_task)
-        for (combined in listOf(false, true)) {
-            prefs.edit().putBoolean("combine_events_tasks", combined).commit()
-            WidgetRenderer.buildRemoteViews(context, widgetId)
-            val rows = AgendaRowsStore.load(context, widgetId, if (combined) AgendaRowsStore.COMBINED else AgendaRowsStore.TASKS)
+        run {
+            val rows = run {
+                WidgetRenderer.buildRemoteViews(context, widgetId)
+                AgendaRowsStore.load(context, widgetId, AgendaRowsStore.COMBINED)
+            }
             val overdue = rows.first { it.text.contains("Overdue") }
             val overdueAgain = rows.first { it.text.contains("Overdue again") }
             val upcoming = rows.first { it.text.contains("Upcoming") }
@@ -449,17 +392,19 @@ class EventsTasksSwitchTest {
             assertEquals(red, overdueAgain.color)
             assertTrue(upcoming.color != red)
             assertTrue(undated.color != red)
-            for (row in listOf(overdue, overdueAgain, upcoming, undated)) {
+            for (row in listOf(upcoming, undated)) {
                 assertTrue(row.boldStart >= 0)
                 assertEquals(row.text.length, row.boldEnd)
-                assertTrue(row.text.substring(row.boldStart) in listOf("Overdue", "Overdue again", "Upcoming", "Undated"))
+                assertTrue(row.text.substring(row.boldStart) in listOf("Upcoming", "Undated"))
+            }
+            for (row in listOf(overdue, overdueAgain)) {
+                assertEquals(-1, row.boldStart)
+                assertTrue(!row.bold)
             }
             assertEquals(overdue.text.indexOf("Overdue"), overdue.strikeStart)
-            if (combined) {
-                val event = rows.first { it.text.contains("Future event") }
-                assertEquals(-1, event.boldStart)
-                assertTrue(!event.bold)
-            }
+            val event = rows.first { it.text.contains("Future event") }
+            assertEquals(-1, event.boldStart)
+            assertTrue(!event.bold)
         }
         prefs.edit().putBoolean("bold_tasks", false).putBoolean("overdue_tasks_red", false).commit()
         WidgetRenderer.buildRemoteViews(context, widgetId)
@@ -470,7 +415,7 @@ class EventsTasksSwitchTest {
     }
 
     @Test
-    fun overlappingMultidayEventsUseEachDaysApplicableTimeInBothModes() {
+    fun overlappingMultidayEventsUseEachDaysApplicableTimeInUnifiedAgenda() {
         val first = LocalDate.now().plusDays(1)
         ShadowContentResolver.registerProviderInternal("com.android.calendar", MultiDayProvider(first))
         ShadowContentResolver.registerProviderInternal("org.tasks", AgendaProvider(false))
@@ -489,12 +434,9 @@ class EventsTasksSwitchTest {
             assertEquals(expected[day], events.filter { it.displayDate == first.plusDays(day.toLong()) }.map { it.title })
         }
         val eventTitles = expected.flatten()
-        for (combined in listOf(false, true)) {
-            prefs.edit().putBoolean("combine_events_tasks", combined).commit()
-            WidgetRenderer.buildRemoteViews(context, widgetId)
-            val rows = AgendaRowsStore.load(context, widgetId, if (combined) AgendaRowsStore.COMBINED else AgendaRowsStore.EVENTS)
-            val actual = rows.mapNotNull { row -> eventTitles.firstOrNull { row.text.endsWith(it) } }
-            assertEquals(eventTitles, actual)
-        }
+        WidgetRenderer.buildRemoteViews(context, widgetId)
+        val rows = AgendaRowsStore.load(context, widgetId, AgendaRowsStore.COMBINED)
+        val actual = rows.mapNotNull { row -> eventTitles.firstOrNull { row.text.endsWith(it) } }
+        assertEquals(eventTitles, actual)
     }
 }

@@ -77,8 +77,6 @@ internal fun MainActivity.setupTimeSection(timeFormatOptions: List<String>) {
     val (labels, packages) = getInstalledClockApps()
     clockAppPackages = packages
 
-    val clockAppRow = findViewById<View>(R.id.row_time_clock_app)
-
     // Time
     bindFoldedSection(
         R.id.header_time, R.drawable.ic_time, getString(R.string.section_time),
@@ -86,10 +84,7 @@ internal fun MainActivity.setupTimeSection(timeFormatOptions: List<String>) {
         "show_time", true,
         sizeRowId = R.id.row_time_size, prefSizeKey = "size_time", defSize = 56f, minSize = 12f, maxSize = 120f,
         selectorRowId = R.id.row_time_format, selectorOptions = timeFormatOptions, prefSelectorKey = "time_format_idx", defSelectorIdx = 0,
-        isContent = true,
-        onChanged = { isShown ->
-            clockAppRow?.visibility = if (isShown) View.VISIBLE else View.GONE
-        }
+        isContent = true
     )
 
     bindSelector(
@@ -168,7 +163,6 @@ internal fun MainActivity.setupBatterySection() {
         R.id.content_battery, R.id.row_battery_toggle,
         "show_battery", true,
         sizeRowId = R.id.row_battery_size, prefSizeKey = "size_battery", defSize = 32f, minSize = 10f, maxSize = 74f,
-        boldRowId = R.id.row_battery_bold,
         isContent = true
     ).also { it.tag = "battery" }
     bindToggle(R.id.row_battery_bold, getString(R.string.row_bold_text), "bold_battery", true)
@@ -183,7 +177,6 @@ internal fun MainActivity.setupTempSection() {
         "show_temp", false,
         sizeRowId = R.id.row_temp_size, prefSizeKey = "size_temp", defSize = 18f, minSize = 10f, maxSize = 74f,
         selectorRowId = R.id.row_temp_unit, selectorOptions = tempUnitOptions, prefSelectorKey = "temp_unit_idx", defSelectorIdx = 0,
-        boldRowId = R.id.row_temp_bold,
         isContent = true
     ).also { it.tag = "temp" }
     bindToggle(R.id.row_temp_bold, getString(R.string.row_bold_text), "bold_temp", false)
@@ -196,7 +189,6 @@ internal fun MainActivity.setupWeatherSection() {
         R.id.content_weather, R.id.row_weather_toggle,
         "show_weather_condition", false,
         sizeRowId = R.id.row_weather_size, prefSizeKey = "size_weather", defSize = 18f, minSize = 10f, maxSize = 74f,
-        boldRowId = R.id.row_weather_bold,
         isContent = true
     ).also { it.tag = "weather_condition" }
     bindToggle(R.id.row_weather_bold, getString(R.string.row_bold_text), "bold_weather", false)
@@ -229,7 +221,6 @@ internal fun MainActivity.setupWeatherSection() {
             }
         }
         prefs.edit().putBoolean("show_weather_condition", isChecked).apply()
-        updateFeatureRowVisibility(weatherSwitch, isChecked, R.id.row_weather_size, R.id.row_weather_bold)
         updateWidget()
         updateToggleAvailability()
         if (isChecked) {

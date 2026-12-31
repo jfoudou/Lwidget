@@ -27,6 +27,12 @@ object TasksFetcher {
 
     data class TaskData(val title: String, val dueMillis: Long, val completed: Boolean = false, val id: Long = -1L)
 
+    private const val COMPLETED_VISIBLE_DAYS = 30L
+
+    /** Stored inverse of the "Show completed tasks" switch; falls back to the former setting until first set. */
+    internal fun hideCompleted(prefs: android.content.SharedPreferences): Boolean =
+        prefs.getBoolean("hide_completed_tasks", !prefs.getBoolean("show_completed_tasks", false))
+
     internal fun styleTask(
         builder: android.text.SpannableStringBuilder,
         start: Int,
@@ -74,6 +80,8 @@ object TasksFetcher {
         val tasks = mutableListOf<TaskData>()
         val taskUri = android.net.Uri.parse("content://org.tasks/tasks")
         val selection = if (showCompleted) "deleted=0" else "completed=0 AND deleted=0"
+        val completedSince = LocalDate.now().minusDays(COMPLETED_VISIBLE_DAYS)
+            .atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
         try {
             context.contentResolver.query(taskUri, TASK_PROJECTION, selection, null, null)?.use { cursor ->
                 val titleIdx = cursor.getColumnIndex("title")
@@ -96,6 +104,8 @@ object TasksFetcher {
                     if ((isCompleted && !showCompleted) || isDeleted) {
                         continue
                     }
+                    // "completed" holds the completion time in epoch millis
+                    if (isCompleted && cursor.getLong(compIdx) < completedSince) continue
 
                     val title = (cursor.getString(titleIdx) ?: context.getString(R.string.widget_no_title))
                         .replace('\n', ' ').replace('\r', ' ').replace('\t', ' ')
@@ -217,7 +227,7 @@ object TasksFetcher {
         val showOverdue = prefs.getBoolean("show_overdue_tasks", true)
         val tasks = fetchActiveTasks(
             context, Int.MAX_VALUE, daysAhead, showOverdue,
-            prefs.getBoolean("show_completed_tasks", false),
+            !hideCompleted(prefs),
             prefs.getBoolean("show_undated_tasks", true)
         ) ?: run {
             views.setViewVisibility(R.id.text_tasks_overdue_toggle, android.view.View.GONE)
@@ -241,10 +251,13 @@ object TasksFetcher {
                     action = com.leanbitlab.lwidget.AwidgetProvider.ACTION_TOGGLE_OVERDUE_TASKS
                     data = android.net.Uri.parse("lwidget://widget/$appWidgetId/overdue_tasks")
                     putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+                    // A tap must not wait in the background broadcast queue
+                    addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
                 }
                 views.setOnClickPendingIntent(
                     R.id.text_tasks_overdue_toggle,
-                    PendingIntent.getBroadcast(context, appWidgetId + 13, toggleIntent, PendingIntent.FLAG_IMMUTABLE)
+                    PendingIntent.getBroadcast(context, appWidgetId + 13, toggleIntent,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
                 )
             }
         }
@@ -317,10 +330,10 @@ object TasksFetcher {
             if (dateHeading.isNotEmpty()) {
                 builder.setSpan(ForegroundColorSpan(secondaryColor.argb), start, start + dateHeading.length - 1, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
-            val color = if (dueDate != null && dueDate.isBefore(today) && prefs.getBoolean("overdue_tasks_red", false)) {
-                context.getColor(R.color.widget_overdue_task)
-            } else secondaryColor.argb
-            styleTask(builder, start + dateHeading.length, end, task, color, prefs.getBoolean("bold_tasks", false))
+            val red = dueDate != null && dueDate.isBefore(today) && prefs.getBoolean("overdue_tasks_red", false)
+            val color = if (red) context.getColor(R.color.widget_overdue_task) else secondaryColor.argb
+            styleTask(builder, start + dateHeading.length, end, task, color,
+                !red && prefs.getBoolean("bold_tasks", false))
             builder.append('\n')
             if (dueDate != null) {
                 previousDate = dueDate

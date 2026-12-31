@@ -148,7 +148,7 @@
     <!-- Widget content -->
     <string name="label_today">Сегодня</string>
     <string name="label_yesterday">Вчера</string>
-    <string name="row_enlarge_today_agenda" formatted="false">Увеличить сегодняшние события и задачи на 20%</string>
+    <string name="row_enlarge_today_agenda" formatted="false">Увеличить сегодняшние события и задачи на 25%</string>
     <string name="label_tomorrow">Завтра</string>
     <string name="label_today_time">Сегодня %1$s</string>
     <string name="label_tomorrow_time">Завтра %1$s</string>

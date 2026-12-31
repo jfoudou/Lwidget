@@ -32,7 +32,6 @@ internal fun MainActivity.setupRamSection() {
         R.id.content_ram, R.id.row_ram_toggle,
         "show_ram", false,
         sizeRowId = R.id.row_ram_size, prefSizeKey = "size_ram", defSize = 14f, minSize = 10f, maxSize = 74f,
-        boldRowId = R.id.row_ram_bold,
         isContent = true
     ).also { it.tag = "ram" }
     bindToggle(R.id.row_ram_bold, getString(R.string.row_bold_text), "bold_ram", false)
@@ -45,7 +44,6 @@ internal fun MainActivity.setupStorageSection() {
         R.id.content_storage, R.id.row_storage_toggle,
         "show_storage", false,
         sizeRowId = R.id.row_storage_size, prefSizeKey = "size_storage", defSize = 14f, minSize = 10f, maxSize = 74f,
-        boldRowId = R.id.row_storage_bold,
         isContent = true
     ).also { it.tag = "storage" }
     bindToggle(R.id.row_storage_bold, getString(R.string.row_bold_text), "bold_storage", false)
@@ -58,7 +56,6 @@ internal fun MainActivity.setupStepsSection() {
         R.id.content_steps, R.id.row_steps_toggle,
         "show_steps", false,
         sizeRowId = R.id.row_steps_size, prefSizeKey = "size_steps", defSize = 14f, minSize = 10f, maxSize = 74f,
-        boldRowId = R.id.row_steps_bold,
         isContent = true
     ).also { it.tag = "steps" }
     bindToggle(R.id.row_steps_bold, getString(R.string.row_bold_text), "bold_steps", false)
@@ -101,7 +98,6 @@ internal fun MainActivity.setupStepsSection() {
         } else if (!keepAlive && !StepCounterService.isStepOrKeepAliveEnabled(this)) {
             stopService(serviceIntent)
         }
-        updateFeatureRowVisibility(stepsSwitch, isChecked, R.id.row_steps_size, R.id.row_steps_bold)
         updateWidget()
         updateToggleAvailability()
         checkAllPermissions()

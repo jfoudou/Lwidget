@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Use system radius to match system curve on Android 12+ -->
+    <dimen name="widget_radius_inner">@android:dimen/system_app_widget_background_radius</dimen>
+</resources>

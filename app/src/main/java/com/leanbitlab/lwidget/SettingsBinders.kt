@@ -21,15 +21,13 @@ package com.leanbitlab.lwidget
 import com.google.android.material.textfield.MaterialAutoCompleteTextView
 import android.view.View
 import android.widget.TextView
-import android.view.ViewGroup
 import com.google.android.material.slider.Slider
 import com.google.android.material.switchmaterial.SwitchMaterial
-import androidx.transition.AutoTransition
-import androidx.transition.TransitionManager
 
 internal fun MainActivity.bindToggle(
     viewId: Int, title: String, prefShowKey: String, defShow: Boolean,
     isContent: Boolean = false,
+    inverted: Boolean = false, // the switch shows the opposite of the stored value
     onChanged: ((Boolean) -> Unit)? = null
 ) {
     val row = findViewById<View>(viewId)
@@ -41,14 +39,14 @@ internal fun MainActivity.bindToggle(
     if (isContent) contentSwitches.add(switch)
 
     val isShown = prefs.getBoolean(prefShowKey, defShow)
-    switch.isChecked = isShown
+    switch.isChecked = isShown != inverted
     onChanged?.invoke(isShown)
 
     switch.setOnCheckedChangeListener { buttonView, isChecked ->
         if (buttonView.isPressed) {
             buttonView.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
         }
-        prefs.edit().putBoolean(prefShowKey, isChecked).apply()
+        prefs.edit().putBoolean(prefShowKey, isChecked != inverted).apply()
         onChanged?.invoke(isChecked)
         updateWidget()
         if (isContent) updateToggleAvailability()
@@ -177,24 +175,6 @@ internal fun MainActivity.updateColorVisibility(useDynamicColors: Boolean) {
     )
     manualColorIds.forEach { id ->
         findViewById<View>(id).visibility = if (useDynamicColors) View.GONE else View.VISIBLE
-    }
-}
-
-// Helper for callers who override the toggle listener to update row visibility
-internal fun MainActivity.updateFeatureRowVisibility(switch: SwitchMaterial, isChecked: Boolean, vararg rowIds: Int) {
-    // Animate the rows' own container (the switch itself may sit in the section header)
-    val parentViewGroup = rowIds.firstOrNull()?.let { findViewById<View>(it)?.parent as? ViewGroup }
-    if (parentViewGroup != null) {
-        TransitionManager.beginDelayedTransition(
-            parentViewGroup,
-            AutoTransition().apply {
-                duration = 180L
-            }
-        )
-    }
-
-    rowIds.forEach { id ->
-        findViewById<View>(id)?.visibility = if (isChecked) View.VISIBLE else View.GONE
     }
 }
 

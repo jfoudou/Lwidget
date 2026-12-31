@@ -34,7 +34,7 @@ Essential information at a glance with dynamic color. Completely private with no
 
 - **Private by design**: no internet permission is required or requested, so your data never leaves your device.
 - **At-a-glance information**: monitor time, date, battery, internal storage, RAM, screen time and daily data usage in one widget.
-- **Health and tasks**: track daily steps and display calendar events with [Tasks.org](https://tasks.org/) tasks. The agenda can include yesterday's events, enlarge today's entries, bold task titles, highlight overdue tasks in red, include completed tasks with strikethrough, omit undated tasks, and use independent days-ahead ranges.
+- **Health and tasks**: track daily steps and display calendar events with [Tasks.org](https://tasks.org/) tasks. The agenda can include yesterday's events, enlarge today's entries, bold task titles, highlight overdue tasks in red, show completed tasks (those completed in the last 30 days appear with strikethrough), omit undated tasks, and use independent days-ahead ranges.
 - **Offline weather integration**: view current conditions and weekly forecast warnings via [Breezy Weather](https://github.com/breezy-weather/breezy-weather) without network or location access.
 - **Deep styling**: adapt to system colors with Material You, choose from 11 fonts, drag to reorder elements, and adjust transparency, padding and borders.
 

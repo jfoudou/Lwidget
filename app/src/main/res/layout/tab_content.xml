@@ -602,11 +602,6 @@
                 android:layout_height="wrap_content"/>
 
             <include layout="@layout/settings_toggle_row"
-                android:id="@+id/row_tasks_combine"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"/>
-
-            <include layout="@layout/settings_toggle_row"
                 android:id="@+id/row_tasks_show_overdue"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"/>

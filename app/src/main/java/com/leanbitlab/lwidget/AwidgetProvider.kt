@@ -20,13 +20,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicBoolean
 
 enum class UpdateMode {
-    FULL, TICK, CALENDAR_ONLY, TASKS_ONLY, EVENTS_PAGE, STEPS_ONLY
+    FULL, TICK, CALENDAR_ONLY, TASKS_ONLY, STEPS_ONLY
 }
 
 class AwidgetProvider : AppWidgetProvider() {
@@ -115,36 +114,20 @@ class AwidgetProvider : AppWidgetProvider() {
             BreezyWeatherFetcher.saveLatestWeatherData(context, weatherJson)
         }
 
-        // Tap on the Events/Tasks switch: flip this widget's page and redraw just that block
-        if (intent.action == ACTION_TOGGLE_EVENTS_PAGE) {
-            val widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
-            if (widgetId == AppWidgetManager.INVALID_APPWIDGET_ID) return
-            runAsync("toggleEventsPage") {
-                val widgetPrefs = context.getSharedPreferences("com.leanbitlab.lwidget.PREFS_$widgetId", Context.MODE_PRIVATE)
-                val globalPrefs = context.getSharedPreferences("com.leanbitlab.lwidget.PREFS", Context.MODE_PRIVATE)
-                val current = FallbackPreferences(widgetPrefs, globalPrefs).getInt("events_page", 0)
-                widgetPrefs.edit().putInt("events_page", if (current == 1) 0 else 1).apply()
-                val appWidgetManager = AppWidgetManager.getInstance(context)
-                updateAppWidget(context, appWidgetManager, widgetId, UpdateMode.EVENTS_PAGE)
-                // Once the switch animation is done, replace the cached setDisplayedChild with a full render
-                // (page by visibility); else every later partial update would replay the animation.
-                delay(PAGE_SWITCH_SETTLE_MS)
-                updateAppWidget(context, appWidgetManager, widgetId, UpdateMode.FULL)
-            }
-            return
-        }
-
         if (intent.action == ACTION_TOGGLE_OVERDUE_TASKS) {
             val widgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
             if (widgetId == AppWidgetManager.INVALID_APPWIDGET_ID) return
+            val widgetPrefs = context.getSharedPreferences("com.leanbitlab.lwidget.PREFS_$widgetId", Context.MODE_PRIVATE)
+            val globalPrefs = context.getSharedPreferences("com.leanbitlab.lwidget.PREFS", Context.MODE_PRIVATE)
+            val prefs = FallbackPreferences(widgetPrefs, globalPrefs)
+            val appWidgetManager = AppWidgetManager.getInstance(context)
+            val collapsed = !prefs.getBoolean("overdue_tasks_collapsed", false)
+            widgetPrefs.edit().putBoolean("overdue_tasks_collapsed", collapsed).apply()
+            if (prefs.getBoolean("show_tasks", false)) {
+                WidgetRenderer.updateOverdueToggleIcon(context, appWidgetManager, widgetId, prefs, collapsed)
+            }
             runAsync("toggleOverdueTasks") {
-                val widgetPrefs = context.getSharedPreferences("com.leanbitlab.lwidget.PREFS_$widgetId", Context.MODE_PRIVATE)
-                val globalPrefs = context.getSharedPreferences("com.leanbitlab.lwidget.PREFS", Context.MODE_PRIVATE)
-                val prefs = FallbackPreferences(widgetPrefs, globalPrefs)
-                widgetPrefs.edit()
-                    .putBoolean("overdue_tasks_collapsed", !prefs.getBoolean("overdue_tasks_collapsed", false))
-                    .apply()
-                updateAppWidget(context, AppWidgetManager.getInstance(context), widgetId, UpdateMode.FULL)
+                updateAppWidget(context, appWidgetManager, widgetId, UpdateMode.TASKS_ONLY)
             }
             return
         }
@@ -211,9 +194,6 @@ class AwidgetProvider : AppWidgetProvider() {
         /** goAsync() broadcasts must finish well inside the ~10s system limit. */
         private const val ASYNC_BUDGET_MS = 8_000L
 
-        /** Longer than the Events/Tasks page animation (events_page_in: 150 ms offset + 170 ms). */
-        private const val PAGE_SWITCH_SETTLE_MS = 600L
-
         /** The refresh alarm's intent; scheduleWork and cancelWork must build the same one. */
         private fun refreshAlarmIntent(context: Context): PendingIntent = PendingIntent.getBroadcast(
             context,
@@ -253,7 +233,6 @@ class AwidgetProvider : AppWidgetProvider() {
             )
         }
 
-        const val ACTION_TOGGLE_EVENTS_PAGE = "com.leanbitlab.lwidget.ACTION_TOGGLE_EVENTS_PAGE"
         const val ACTION_TOGGLE_OVERDUE_TASKS = "com.leanbitlab.lwidget.ACTION_TOGGLE_OVERDUE_TASKS"
         const val ACTION_NOOP = "com.leanbitlab.lwidget.ACTION_NOOP"
         /** Gadgetbridge weather broadcast sent by Breezy Weather; payload is the JSON extra. */
@@ -265,6 +244,9 @@ class AwidgetProvider : AppWidgetProvider() {
 
         fun buildAppWidgetRemoteViews(context: Context, appWidgetId: Int, mode: UpdateMode = UpdateMode.FULL): RemoteViews =
             WidgetRenderer.buildRemoteViews(context, appWidgetId, mode)
+
+        fun buildPreviewRemoteViews(context: Context, appWidgetId: Int): RemoteViews =
+            WidgetRenderer.buildPreviewRemoteViews(context, appWidgetId)
 
         fun updateAppWidget(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int, mode: UpdateMode = UpdateMode.FULL) =
             WidgetRenderer.updateAppWidget(context, appWidgetManager, appWidgetId, mode)

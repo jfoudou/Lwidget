@@ -12,6 +12,7 @@ import android.widget.RemoteViews
 import com.leanbitlab.lwidget.MainActivity
 import com.leanbitlab.lwidget.R
 import com.leanbitlab.lwidget.AgendaRowsStore
+import com.leanbitlab.lwidget.AgendaPreviewText
 import com.leanbitlab.lwidget.AgendaOptions
 import java.time.Instant
 import java.time.LocalDate
@@ -312,7 +313,8 @@ object CalendarFetcher {
         secondaryColor: WidgetColor,
         eventViews: List<Int>,
         prefs: SharedPreferences,
-        appWidgetId: Int
+        appWidgetId: Int,
+        preview: Boolean = false
     ) {
         val showDayAbbr = prefs.getBoolean("show_day_abbr_in_events", true)
         val timeFormatIdx = prefs.getInt("time_format_idx", 0)
@@ -396,7 +398,7 @@ object CalendarFetcher {
         }
         if (builder.isNotEmpty()) builder.delete(builder.length - 1, builder.length)
         AgendaRowsStore.save(context, appWidgetId, AgendaRowsStore.EVENTS, builder, primaryColor.argb, textSizeSp)
-        views.setTextViewText(eventViews[0], builder)
+        views.setTextViewText(eventViews[0], if (preview) AgendaPreviewText.limit(builder) else builder)
         primaryColor.applyTextColor(views, eventViews[0])
         views.setTextViewTextSize(eventViews[0], android.util.TypedValue.COMPLEX_UNIT_SP, textSizeSp)
         views.setViewVisibility(eventViews[0], android.view.View.VISIBLE)
@@ -419,7 +421,8 @@ object CalendarFetcher {
         primaryColor: WidgetColor,
         secondaryColor: WidgetColor,
         prefs: SharedPreferences,
-        appWidgetId: Int = android.appwidget.AppWidgetManager.INVALID_APPWIDGET_ID
+        appWidgetId: Int = android.appwidget.AppWidgetManager.INVALID_APPWIDGET_ID,
+        preview: Boolean = false
     ) {
         val eventViews = listOf(
             R.id.text_event_1, R.id.text_event_2, R.id.text_event_3,
@@ -459,7 +462,9 @@ object CalendarFetcher {
 
         try {
             val events = fetchCalendarEvents(context, prefs)
-            bindCalendarEvents(context, views, events, textSizeSp, primaryColor, secondaryColor, eventViews, prefs, appWidgetId)
+            bindCalendarEvents(
+                context, views, events, textSizeSp, primaryColor, secondaryColor, eventViews, prefs, appWidgetId, preview
+            )
         } catch (e: Exception) {
             android.util.Log.e("LWidget", "Error loading calendar events", e)
             AgendaRowsStore.save(context, appWidgetId, AgendaRowsStore.EVENTS, "", secondaryColor.argb, textSizeSp)

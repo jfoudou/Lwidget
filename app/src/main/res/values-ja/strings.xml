@@ -148,7 +148,7 @@
     <!-- Widget content -->
     <string name="label_today">今日</string>
     <string name="label_yesterday">昨日</string>
-    <string name="row_enlarge_today_agenda" formatted="false">今日の予定とタスクを20%大きくする</string>
+    <string name="row_enlarge_today_agenda" formatted="false">今日の予定とタスクを25%大きくする</string>
     <string name="label_tomorrow">明日</string>
     <string name="label_today_time">今日 %1$s</string>
     <string name="label_tomorrow_time">明日 %1$s</string>

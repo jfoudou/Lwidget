@@ -46,7 +46,8 @@ internal fun MainActivity.toggleSectionExpansion(
         collapseSectionNestedContent(sectionKey)
     }
 
-    val parentViewGroup = (header.parent as? ViewGroup) ?: (nestedScrollView as? ViewGroup)
+    // Animate the whole tab: expanding one section can also collapse another
+    val parentViewGroup = tabContainerOf(header) ?: (header.parent as? ViewGroup) ?: (nestedScrollView as? ViewGroup)
     if (parentViewGroup != null) {
         TransitionManager.beginDelayedTransition(
             parentViewGroup,
@@ -56,6 +57,8 @@ internal fun MainActivity.toggleSectionExpansion(
             }
         )
     }
+
+    if (nowExpanded) collapseOtherSections(header, content)
 
     content.visibility = if (nowExpanded) View.VISIBLE else View.GONE
     prefs.edit().putBoolean(prefKey, nowExpanded).apply()
@@ -67,6 +70,7 @@ internal fun MainActivity.toggleSectionExpansion(
         .start()
 
     if (nowExpanded && nestedScrollView != null) {
+        // After the 220 ms transition, so the header's position is final
         header.postDelayed({
             if (!isDestroyed && !isFinishing) {
                 val rect = android.graphics.Rect()
@@ -79,8 +83,47 @@ internal fun MainActivity.toggleSectionExpansion(
                     nestedScrollView.smoothScrollTo(0, headerTop.coerceAtLeast(0))
                 }
             }
-        }, 100L)
+        }, 240L)
     }
+}
+
+internal data class ExpandableSection(val content: View, val chevron: ImageView, val sectionKey: String?)
+
+private fun MainActivity.tabContainerOf(view: View): ViewGroup? =
+    generateSequence(view.parent) { it.parent }.filterIsInstance<ViewGroup>().firstOrNull { it.id in tabContainerIds }
+
+/** Expanded sections of the same tab, except those [header] sits inside (the changelog lives in About). */
+private fun MainActivity.otherExpandedSections(header: View, content: View): List<Map.Entry<String, ExpandableSection>> {
+    val tab = tabContainerOf(header)
+    val ancestors = generateSequence(header.parent) { it.parent }.filterIsInstance<View>().toList()
+    return expandableSections.entries.filter { (_, other) ->
+        other.content !== content && other.content.visibility == View.VISIBLE &&
+            other.content !in ancestors && tabContainerOf(other.content) === tab
+    }
+}
+
+/** Only one section per tab stays expanded. */
+private fun MainActivity.collapseOtherSections(header: View, content: View) {
+    for ((prefKey, other) in otherExpandedSections(header, content)) {
+        other.sectionKey?.let { collapseSectionNestedContent(it) }
+        other.content.visibility = View.GONE
+        other.chevron.animate().rotation(0f).setDuration(220L).setInterpolator(FastOutSlowInInterpolator()).start()
+        prefs.edit().putBoolean(prefKey, false).apply()
+    }
+}
+
+/** Registers a section and restores its saved state, unless another one in its tab is already open. */
+private fun MainActivity.restoreSection(
+    header: View, content: View, chevron: ImageView, prefKey: String, sectionKey: String? = null
+) {
+    var expanded = prefs.getBoolean(prefKey, false)
+    if (expanded && otherExpandedSections(header, content).isNotEmpty()) {
+        expanded = false
+        prefs.edit().putBoolean(prefKey, false).apply()
+    }
+    expandableSections[prefKey] = ExpandableSection(content, chevron, sectionKey)
+    content.visibility = if (expanded) View.VISIBLE else View.GONE
+    chevron.rotation = if (expanded) 180f else 0f
 }
 
 internal fun MainActivity.bindFoldedSection(
@@ -92,10 +135,8 @@ internal fun MainActivity.bindFoldedSection(
     defSize: Float = 14f, minSize: Float = 10f, maxSize: Float = 72f,
     selectorRowId: Int? = null, selectorOptions: List<String>? = null,
     prefSelectorKey: String? = null, defSelectorIdx: Int = 0,
-    boldRowId: Int? = null,
     isContent: Boolean = false,
-    subSettingsContainerId: Int? = null,
-    onChanged: ((Boolean) -> Unit)? = null
+    subSettingsContainerId: Int? = null
 ): SwitchMaterial {
     val header = findViewById<View>(headerId)
     val chevron = header.findViewById<ImageView>(R.id.header_chevron)
@@ -116,10 +157,8 @@ internal fun MainActivity.bindFoldedSection(
         headerIcon.visibility = View.GONE
     }
 
-    // Expand/collapse - read from prefs, apply visibility
-    val isExpandedFromPrefs = prefs.getBoolean(expandedPrefKey, false)
-    content.visibility = if (isExpandedFromPrefs) View.VISIBLE else View.GONE
-    chevron.rotation = if (isExpandedFromPrefs) 180f else 0f
+    // Expand/collapse - restore the saved state
+    restoreSection(header, content, chevron, expandedPrefKey, sectionKey)
 
     // Header click: smooth expand/collapse with auto-scroll
     header.setOnClickListener {
@@ -152,37 +191,10 @@ internal fun MainActivity.bindFoldedSection(
     val subSettings = subSettingsContainerId?.let { findViewById<View>(it) }
     subSettings?.alpha = if (isShown) 1.0f else 0.4f
 
-    // Child rows visibility
-    val sizeRow = sizeRowId?.let { findViewById<View>(it) }
-    sizeRow?.visibility = if (isShown) View.VISIBLE else View.GONE
-
-    val selectorRow = selectorRowId?.let { findViewById<View>(it) }
-    selectorRow?.visibility = if (isShown) View.VISIBLE else View.GONE
-
-    val boldRow = boldRowId?.let { findViewById<View>(it) }
-    boldRow?.visibility = if (isShown) View.VISIBLE else View.GONE
-
-    onChanged?.invoke(isShown)
-
-    // Internal listener - handles visibility with animation
+    // Internal listener - sub-settings stay visible whatever the switch says
     toggleSwitch.setOnCheckedChangeListener { _, isChecked ->
         prefs.edit().putBoolean(prefShowKey, isChecked).apply()
         subSettings?.alpha = if (isChecked) 1.0f else 0.4f
-
-        val parentViewGroup = content as? ViewGroup
-        if (parentViewGroup != null) {
-            TransitionManager.beginDelayedTransition(
-                parentViewGroup,
-                AutoTransition().apply {
-                    duration = 180L
-                }
-            )
-        }
-
-        sizeRow?.visibility = if (isChecked) View.VISIBLE else View.GONE
-        selectorRow?.visibility = if (isChecked) View.VISIBLE else View.GONE
-        boldRow?.visibility = if (isChecked) View.VISIBLE else View.GONE
-        onChanged?.invoke(isChecked)
         updateWidget()
         if (isContent) updateToggleAvailability()
     }
@@ -308,9 +320,7 @@ internal fun MainActivity.bindNestedCard(
     nestedViews[sectionKey] = content
     nestedHeaders[sectionKey] = header
 
-    val isExpanded = prefs.getBoolean(sectionKey, false)
-    content.visibility = if (isExpanded) View.VISIBLE else View.GONE
-    chevronView.rotation = if (isExpanded) 180f else 0f
+    restoreSection(header, content, chevronView, sectionKey)
 
     header.setOnClickListener {
         toggleSectionExpansion(header, content, chevronView, sectionKey)
@@ -333,9 +343,7 @@ internal fun MainActivity.bindCategoryFoldable(headerId: Int, contentId: Int, ti
     
     val content = findViewById<View>(contentId)
     val chevron = header.findViewById<ImageView>(R.id.header_chevron)
-    val isExpanded = prefs.getBoolean(prefKey, false)
-    content.visibility = if (isExpanded) View.VISIBLE else View.GONE
-    chevron.rotation = if (isExpanded) 180f else 0f
+    restoreSection(header, content, chevron, prefKey)
     
     header.setOnClickListener {
         toggleSectionExpansion(header, content, chevron, prefKey)

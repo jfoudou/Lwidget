@@ -148,7 +148,7 @@
     <!-- Widget content -->
     <string name="label_today">今天</string>
     <string name="label_yesterday">昨天</string>
-    <string name="row_enlarge_today_agenda" formatted="false">将今天的日程和任务放大20%</string>
+    <string name="row_enlarge_today_agenda" formatted="false">将今天的日程和任务放大25%</string>
     <string name="label_tomorrow">明天</string>
     <string name="label_today_time">今天 %1$s</string>
     <string name="label_tomorrow_time">明天 %1$s</string>

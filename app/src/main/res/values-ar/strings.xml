@@ -148,7 +148,7 @@
     <!-- Widget content -->
     <string name="label_today">اليوم</string>
     <string name="label_yesterday">أمس</string>
-    <string name="row_enlarge_today_agenda" formatted="false">تكبير أحداث ومهام اليوم بنسبة 20٪</string>
+    <string name="row_enlarge_today_agenda" formatted="false">تكبير أحداث ومهام اليوم بنسبة 25٪</string>
     <string name="label_tomorrow">غدًا</string>
     <string name="label_today_time">اليوم %1$s</string>
     <string name="label_tomorrow_time">غدًا %1$s</string>
